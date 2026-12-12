@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f8f7fb">
+<title>SOFT AI ROOM — Пространство для AI</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+:root{font-family:"DM Sans",Inter,system-ui,sans-serif;color-scheme:light;--bg:#f7f7fb;--panel:#fff;--panel2:#f5f5fa;--text:#20202b;--muted:#858596;--line:#e9e8f0;--accent:#8b7cf6;--accent2:#ed9fca;--blue:#8bc9f4;--shadow:0 12px 40px #3330440c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);min-height:100vh;overflow:hidden}button,input,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{height:100vh;display:grid;grid-template-columns:258px 1fr;position:relative;background:radial-gradient(ellipse at 75% 4%,#e9dffb55,transparent 30%),radial-gradient(ellipse at 98% 75%,#c9eaff55,transparent 28%),var(--bg)}
+.sidebar{background:color-mix(in srgb,var(--panel) 86%,transparent);border-right:1px solid var(--line);padding:19px 14px;display:flex;flex-direction:column;min-height:0;z-index:2;backdrop-filter:blur(20px)}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 23px}.brand-mark{width:34px;height:34px;border-radius:12px;background:#20202b;color:#fff;display:grid;place-items:center;font-size:19px;font-weight:800}.brand-name{font-weight:800;letter-spacing:-.6px}.brand-sub{font-size:10px;color:var(--muted);letter-spacing:1.6px;margin-top:1px}
+.new-chat{border:1px solid var(--line);background:var(--panel);padding:12px 13px;border-radius:13px;text-align:left;display:flex;align-items:center;gap:10px;font-weight:600;box-shadow:var(--shadow);transition:.2s}.new-chat:hover{border-color:var(--accent);transform:translateY(-1px)}.plus{font-size:19px;color:var(--accent)}
+.side-label{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:1.3px;padding:25px 10px 9px}.room-list{overflow:auto;display:flex;flex-direction:column;gap:4px}.room{border:0;background:transparent;text-align:left;padding:10px;border-radius:10px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.room.active,.room:hover{background:var(--panel2);color:var(--text)}.side-bottom{margin-top:auto;border-top:1px solid var(--line);padding-top:13px}.profile{display:flex;align-items:center;gap:10px;padding:8px}.avatar{width:31px;height:31px;border-radius:50%;background:linear-gradient(135deg,#f1b6d9,#9fcaf7);display:grid;place-items:center;font-weight:700;color:#fff}.profile-name{font-size:12px;font-weight:700}.profile-note{font-size:10px;color:var(--muted);margin-top:2px}
+.main{min-width:0;display:flex;flex-direction:column;position:relative}.topbar{height:67px;display:flex;align-items:center;justify-content:space-between;padding:0 30px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--panel) 55%,transparent);backdrop-filter:blur(18px);z-index:1}.crumb{font-size:13px;color:var(--muted)}.crumb b{color:var(--text);font-weight:700}.top-actions{display:flex;align-items:center;gap:9px}.icon-btn{width:36px;height:36px;border:1px solid var(--line);border-radius:11px;background:var(--panel);display:grid;place-items:center;font-size:16px}.icon-btn:hover{border-color:var(--accent)}.theme-label{font-size:12px;color:var(--muted);margin-right:2px}
+.workspace{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:38px 24px 24px;position:relative}.welcome{width:min(780px,100%);text-align:center;margin:auto auto 28px;position:relative}.eyebrow{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);padding:7px 12px;border-radius:30px;font-size:11px;color:var(--muted);box-shadow:var(--shadow)}.dot{width:7px;height:7px;background:#8b7cf6;border-radius:50%;box-shadow:0 0 0 4px #8b7cf61c}.welcome h1{font-size:clamp(29px,4vw,43px);letter-spacing:-1.8px;line-height:1.12;margin:20px 0 10px}.gradient-text{background:linear-gradient(100deg,#d98cbd,#7aaeea 55%,#8c7be9);-webkit-background-clip:text;background-clip:text;color:transparent}.welcome p{color:var(--muted);font-size:14px;margin:0}
+.mode-wrap{width:min(540px,100%);margin:0 auto 20px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px;display:grid;grid-template-columns:1fr 1fr;box-shadow:var(--shadow)}.mode{border:0;background:transparent;padding:11px 8px;border-radius:10px;font-size:12px;font-weight:700;color:var(--muted);transition:.2s}.mode.active{background:linear-gradient(100deg,#f8e6f1,#e8f2ff);color:#4d4a66}.mode small{display:block;font-weight:400;font-size:10px;margin-top:3px;opacity:.8}
+.models{width:min(680px,100%);margin:0 auto 18px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}.model-chip{border:1px solid var(--line);background:var(--panel);border-radius:30px;padding:8px 12px;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px}.model-chip.selected{border-color:#b9aef7;color:var(--text);background:linear-gradient(100deg,#f9eff7,#eff6ff)}.model-dot{width:7px;height:7px;border-radius:50%;background:#a99ae9}.model-chip:nth-child(2) .model-dot{background:#80b8e9}.model-chip:nth-child(3) .model-dot{background:#e8a4c9}
+.composer{width:min(780px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:14px 15px 11px;box-shadow:0 16px 50px #33304412;position:relative}.composer:before{content:"";position:absolute;inset:-1px;border-radius:20px;padding:1px;background:linear-gradient(110deg,#e9b5d6,#b7dafa,#c6b7f5);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.65}.composer textarea{width:100%;border:0;outline:0;resize:none;background:transparent;color:var(--text);font-size:14px;min-height:52px;max-height:160px;padding:3px 4px}.composer textarea::placeholder{color:#aaa9b7}.composer-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px}.composer-hint{font-size:10px;color:var(--muted)}.send-btn{width:35px;height:35px;border:0;border-radius:11px;background:linear-gradient(135deg,#dca6ce,#9dbff0);color:white;font-size:17px;font-weight:700}.send-btn:hover{filter:brightness(1.04);transform:translateY(-1px)}
+.messages{width:min(780px,100%);display:flex;flex-direction:column;gap:14px;margin:0 auto 18px}.message{padding:14px 16px;border:1px solid var(--line);border-radius:15px;background:var(--panel);font-size:13px;line-height:1.6;box-shadow:var(--shadow);white-space:pre-wrap}.message.user{align-self:flex-end;max-width:85%;background:linear-gradient(110deg,#f8eaf3,#edf5ff)}.message .who{font-size:10px;color:var(--muted);font-weight:700;margin-bottom:5px;letter-spacing:.5px}
+.footer-note{font-size:10px;color:var(--muted);text-align:center;margin-top:13px}
+.mobile-menu{display:none}
+body.dark{color-scheme:dark;--bg:#10111b;--panel:#191b2a;--panel2:#222438;--text:#f1f0fa;--muted:#999bb4;--line:#2c2e43;--accent:#9a8cff;--shadow:0 12px 40px #00000025;background:var(--bg)}
+body.dark .app{background:radial-gradient(ellipse at 75% 4%,#553c9850,transparent 33%),radial-gradient(ellipse at 95% 78%,#244b9250,transparent 30%),var(--bg)}
+body.dark .brand-mark{background:#f0efff;color:#171827}
+body.dark .mode.active{background:linear-gradient(100deg,#35284e,#202f50);color:#f3edff}
+body.dark .model-chip.selected{background:linear-gradient(100deg,#30223f,#1d304b);border-color:#6557a0}
+body.dark .message.user{background:linear-gradient(110deg,#30243f,#1c2c48)}
+body.dark .composer:before{background:linear-gradient(110deg,#7650a8,#315f9c,#5145a1)}
+body.dark .app:after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 20% 20%,#6746a00b 0 2px,transparent 3px),radial-gradient(circle at 80% 65%,#528de00c 0 2px,transparent 3px);background-size:34px 34px,47px 47px}
+@media(max-width:760px){.app{grid-template-columns:1fr}.sidebar{position:fixed;left:0;top:0;bottom:0;width:270px;transform:translateX(-105%);transition:.25s;box-shadow:var(--shadow)}.sidebar.open{transform:translateX(0)}.topbar{height:59px;padding:0 15px}.mobile-menu{display:grid}.theme-label{display:none}.workspace{padding:32px 16px 20px}.welcome{margin-top:auto}.welcome h1{letter-spacing:-1.2px}.mode-wrap{margin-bottom:16px}.models{gap:6px}.model-chip{padding:7px 10px}.composer{border-radius:17px}.footer-note{line-height:1.5}.crumb{margin-right:auto;margin-left:10px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><div class="brand-mark">S</div><div><div class="brand-name">SOFT AI ROOM</div><div class="brand-sub">MULTI-MODEL WORKSPACE</div></div></div>
+  <button class="new-chat" id="newChat"><span class="plus">＋</span> Новая комната</button>
+  <div class="side-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+  <div class="room-list" id="roomList"><button class="room active">✦ Новая комната</button></div>
+  <div class="side-bottom"><div class="profile"><div class="avatar">S</div><div><div class="profile-name">Мой профиль</div><div class="profile-note">Личный workspace</div></div></div></div>
+</aside>
+<main class="main">
+  <header class="topbar"><button class="icon-btn mobile-menu" id="menuBtn" aria-label="Открыть меню">☰</button><div class="crumb">Комнаты <span> / </span> <b id="roomTitle">Новая комната</b></div><div class="top-actions"><span class="theme-label" id="themeLabel">Светлая тема</span><button class="icon-btn" id="themeBtn" title="Сменить тему" aria-label="Сменить тему">☾</button></div></header>
+  <section class="workspace" id="workspace">
+    <div class="welcome" id="welcome">
+      <div class="eyebrow"><span class="dot"></span> Одно пространство — несколько AI</div>
+      <h1>Думай шире.<br><span class="gradient-text">Создавай вместе с AI.</span></h1>
+      <p>Сравнивай ответы разных моделей или объединяй их в одну команду.</p>
+    </div>
+    <div class="mode-wrap" role="group" aria-label="Режим работы">
+      <button class="mode active" data-mode="solo">Общий чат<small>Модели отвечают отдельно</small></button>
+      <button class="mode" data-mode="team">Командная работа<small>AI обсуждают и улучшают ответ</small></button>
+    </div>
+    <div class="models" id="models">
+      <button class="model-chip selected" data-model="GPT"><span class="model-dot"></span> GPT</button>
+      <button class="model-chip selected" data-model="Claude"><span class="model-dot"></span> Claude</button>
+      <button class="model-chip" data-model="DeepSeek"><span class="model-dot"></span> DeepSeek</button>
+      <button class="model-chip" data-model="Gemini"><span class="model-dot"></span> Gemini</button>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="composer">
+      <textarea id="prompt" rows="2" placeholder="Напиши, что хочешь обсудить с AI-командой..." aria-label="Сообщение"></textarea>
+      <div class="composer-foot"><span class="composer-hint" id="modeHint">Выбери модели и отправь запрос</span><button class="send-btn" id="sendBtn" aria-label="Отправить">↑</button></div>
+    </div>
+    <div class="footer-note">SOFT AI ROOM · Пространство для идей и совместной работы</div>
+  </section>
+</main>
+</div>
+<script>
+const body=document.body,themeBtn=document.getElementById('themeBtn'),themeLabel=document.getElementById('themeLabel');
+themeBtn.addEventListener('click',()=>{body.classList.toggle('dark');const dark=body.classList.contains('dark');themeBtn.textContent=dark?'☀':'☾';themeLabel.textContent=dark?'Тёмная тема':'Светлая тема';document.querySelector('meta[name="theme-color"]').content=dark?'#10111b':'#f8f7fb'});
+let currentMode='solo',roomCount=1;
+const modeHint=document.getElementById('modeHint');
+document.querySelectorAll('.mode').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===btn));currentMode=btn.dataset.mode;modeHint.textContent=currentMode==='solo'?'Каждая выбранная модель ответит отдельно':'Модели будут работать как одна команда'}));
+document.querySelectorAll('.model-chip').forEach(btn=>btn.addEventListener('click',()=>{btn.classList.toggle('selected')}));
+const prompt=document.getElementById('prompt'),messages=document.getElementById('messages'),welcome=document.getElementById('welcome');
+function send(){const value=prompt.value.trim();if(!value)return;const selected=[...document.querySelectorAll('.model-chip.selected')].map(x=>x.dataset.model);if(!selected.length){modeHint.textContent='Выбери хотя бы одну модель';return}
+welcome.style.display='none';const user=document.createElement('div');user.className='message user';user.textContent=value;messages.appendChild(user);
+const note=document.createElement('div');note.className='message';const who=document.createElement('div');who.className='who';who.textContent=currentMode==='solo'?'ЗАПРОС · '+selected.join(' / '):'КОМАНДНАЯ РАБОТА · '+selected.join(' → ');const text=document.createElement('div');text.textContent='Интерфейс готов. Подключение AI-моделей будет следующим этапом — сейчас сообщения отображаются локально и не отправляются внешним сервисам.';note.append(who,text);messages.appendChild(note);prompt.value='';document.getElementById('workspace').scrollTo({top:document.getElementById('workspace').scrollHeight,behavior:'smooth'})}
+document.getElementById('sendBtn').addEventListener('click',send);prompt.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+function newRoom(){roomCount++;messages.innerHTML='';welcome.style.display='block';prompt.value='';document.getElementById('roomTitle').textContent='Новая комната '+roomCount;const item=document.createElement('button');item.className='room active';item.textContent='✦ Новая комната '+roomCount;document.querySelectorAll('.room').forEach(x=>x.classList.remove('active'));document.getElementById('roomList').prepend(item);item.addEventListener('click',()=>{document.querySelectorAll('.room').forEach(x=>x.classList.toggle('active',x===item));document.getElementById('roomTitle').textContent=item.textContent.replace('✦ ','')});document.getElementById('sidebar').classList.remove('open')}
+document.getElementById('newChat').addEventListener('click',newRoom);
+document.getElementById('menuBtn').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
+</script>
+</body>
+</html>
