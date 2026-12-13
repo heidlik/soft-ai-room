@@ -1,4 +1,10 @@
-# SOFT AI ROOM — version 1.1
+# SOFT AI ROOM — version 1.2
+
+## Added in v1.2
+- Export all local rooms and chat history to a JSON backup.
+- Import a previous backup; imported rooms are merged with current rooms.
+- Copy individual AI responses with one click.
+- Provider requests have a 60-second timeout.
 
 ## Added in v1.1
 - Team role assignment per selected model.
@@ -10,6 +16,7 @@
 ## Current capabilities
 - Responsive light/dark UI.
 - Rooms and history saved in the current browser (localStorage only).
+- JSON backup export/import so browser data can be moved or restored.
 - Solo, independent comparison, and sequential AI Team.
 - Server-side multi-provider proxy for OpenAI-compatible chat-completions APIs.
 - Model catalogue configured by the site owner with AI_PROVIDERS_JSON.
