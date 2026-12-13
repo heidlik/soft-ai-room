@@ -1,76 +1,93 @@
-// SOFT AI ROOM — small server-side proxy for an OpenAI-compatible API.
+// SOFT AI ROOM v1 — multi-provider, multi-model server proxy.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-
 const PORT = Number(process.env.PORT || 3000);
-const API_BASE_URL = (process.env.API_BASE_URL || '').replace(/\/+$/, '');
-const API_KEY = process.env.API_KEY || '';
-const AI_MODEL = process.env.AI_MODEL || '';
 const ROOT = __dirname;
 
-function send(res, status, data, type = 'application/json; charset=utf-8') {
-  res.writeHead(status, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
+function loadProviders() {
+  try {
+    const value = JSON.parse(process.env.AI_PROVIDERS_JSON || '[]');
+    return Array.isArray(value) ? value.filter(p => p && p.id && p.baseUrl && p.apiKey && Array.isArray(p.models)) : [];
+  } catch { return []; }
+}
+function modelCatalog() {
+  return loadProviders().flatMap(p => p.models.filter(m => m && m.id && m.name && m.model).map(m => ({
+    id: String(m.id), name: String(m.name), provider: String(p.name || p.id),
+    providerId: String(p.id), model: String(m.model), baseUrl: String(p.baseUrl).replace(/\\/+$/, '')
+  })));
+}
+function send(res, status, data, type='application/json; charset=utf-8') {
+  res.writeHead(status, {'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});
   res.end(type.startsWith('application/json') ? JSON.stringify(data) : data);
 }
-
-const server = http.createServer(async (req, res) => {
-  if (req.method === 'POST' && req.url === '/api/chat') {
-    if (!API_BASE_URL || !API_KEY || !AI_MODEL) {
-      return send(res, 503, { error: 'Сервер создан, но API ещё не настроен. Нужны адрес API, ключ и название модели.' });
-    }
-    let raw = '';
-    req.on('data', chunk => {
-      raw += chunk;
-      if (raw.length > 100_000) req.destroy();
-    });
-    req.on('end', async () => {
-      try {
-        const body = JSON.parse(raw || '{}');
-        if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 40) {
-          return send(res, 400, { error: 'Некорректная история сообщений.' });
+async function callModel(model, messages, system) {
+  const provider = loadProviders().find(p => String(p.id) === model.providerId);
+  if (!provider) throw new Error('Провайдер недоступен');
+  const upstream = await fetch(String(provider.baseUrl).replace(/\\/+$/, '') + '/chat/completions', {
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+provider.apiKey},
+    body:JSON.stringify({model:model.model,messages:[...(system?[{role:'system',content:system}]:[]),...messages],temperature:0.7})
+  });
+  const result = await upstream.json().catch(()=>({}));
+  if (!upstream.ok) throw new Error('Провайдер вернул ошибку '+upstream.status);
+  const content=result.choices?.[0]?.message?.content;
+  if(typeof content!=='string'||!content.trim()) throw new Error('Модель не вернула текстовый ответ');
+  return content;
+}
+const server=http.createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  if(req.method==='GET'&&url.pathname==='/api/health') return send(res,200,{ok:true,configured:modelCatalog().length>0});
+  if(req.method==='GET'&&url.pathname==='/api/models') {
+    const models=modelCatalog().map(({id,name,provider})=>({id,name,provider}));
+    return send(res,200,{models});
+  }
+  if(req.method==='POST'&&url.pathname==='/api/chat') {
+    let raw='';
+    req.on('data',chunk=>{raw+=chunk;if(raw.length>150000){res.destroy();req.destroy()}});
+    req.on('end',async()=>{
+      try{
+        const body=JSON.parse(raw||'{}');
+        if(!Array.isArray(body.messages)||!body.messages.length||body.messages.length>40) return send(res,400,{error:'Некорректная история сообщений.'});
+        const messages=body.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').map(m=>({role:m.role,content:m.content.slice(0,12000)}));
+        if(!messages.length||messages[messages.length-1].role!=='user') return send(res,400,{error:'Последнее сообщение должно быть от пользователя.'});
+        const catalog=modelCatalog(),ids=Array.isArray(body.models)?[...new Set(body.models.map(String))].slice(0,5):[];
+        const selected=ids.map(id=>catalog.find(m=>m.id===id)).filter(Boolean);
+        if(!selected.length)return send(res,400,{error:'Выбери хотя бы одну доступную модель.'});
+        const mode=['solo','compare','team'].includes(body.mode)?body.mode:'solo';
+        if(mode==='solo'&&selected.length>1)selected.splice(1);
+        const replies=[];
+        if(mode==='team'){
+          let shared=[...messages];
+          for(let i=0;i<selected.length;i++){
+            const model=selected[i];
+            const system='Ты участник команды SOFT AI ROOM. Выполни свою часть задачи. Учитывай предыдущие ответы других участников, проверяй их критически и улучшай результат. Если ты последний участник, подготовь наиболее полезный итог. Не утверждай, что запускал код или проверял сайт, если этого не делал.';
+            try{
+              const content=await callModel(model,shared,system);
+              replies.push({name:model.name+' · '+model.provider,content});
+              shared=[...shared,{role:'assistant',content:'Ответ участника '+model.name+': '+content}];
+            }catch(e){replies.push({name:model.name+' · ошибка',content:e.message,error:true});}
+          }
+          return send(res,200,{mode,replies,summary:replies.filter(x=>!x.error).length>0?'Команда завершила доступные этапы. Проверь ответы участников перед использованием результата.':''});
         }
-        const messages = body.messages
-          .filter(m => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string')
-          .map(m => ({ role: m.role, content: m.content.slice(0, 12000) }));
-        if (!messages.length || messages[messages.length - 1].role !== 'user') {
-          return send(res, 400, { error: 'Последнее сообщение должно быть от пользователя.' });
-        }
-        const upstream = await fetch(API_BASE_URL + '/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + API_KEY },
-          body: JSON.stringify({ model: AI_MODEL, messages, temperature: 0.7 })
-        });
-        const result = await upstream.json().catch(() => ({}));
-        if (!upstream.ok) {
-          return send(res, 502, { error: 'AI-провайдер вернул ошибку (' + upstream.status + '). Проверь настройки API на сервере.' });
-        }
-        const reply = result.choices?.[0]?.message?.content;
-        if (typeof reply !== 'string' || !reply.trim()) {
-          return send(res, 502, { error: 'AI-провайдер не вернул текстовый ответ.' });
-        }
-        return send(res, 200, { reply, model: AI_MODEL });
-      } catch (error) {
-        return send(res, 500, { error: 'Не удалось обработать запрос. Проверь доступность API.' });
-      }
+        const results=await Promise.all(selected.map(async model=>{
+          try{return {name:model.name+' · '+model.provider,content:await callModel(model,messages,'')}}
+          catch(e){return {name:model.name+' · ошибка',content:e.message,error:true}}
+        }));
+        return send(res,200,{mode,replies:results});
+      }catch(e){return send(res,400,{error:'Не удалось обработать запрос. Проверь формат сообщения.'})}
     });
     return;
   }
-
-  if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed' });
-  const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-  const requested = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-  const file = path.resolve(ROOT, requested);
-  if (!file.startsWith(ROOT + path.sep) && file !== path.join(ROOT, 'index.html')) return send(res, 403, { error: 'Forbidden' });
-  fs.readFile(file, (err, content) => {
-    if (err) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
-    const ext = path.extname(file);
-    const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
-    send(res, 200, content, types[ext] || 'application/octet-stream');
+  if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,{error:'Method not allowed'});
+  const pathname=decodeURIComponent(url.pathname);
+  const requested=pathname==='/'?'index.html':pathname.replace(/^\\/+/, '');
+  const file=path.resolve(ROOT,requested);
+  if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html'))return send(res,403,{error:'Forbidden'});
+  fs.readFile(file,(err,content)=>{
+    if(err)return send(res,404,'Not found','text/plain; charset=utf-8');
+    const ext=path.extname(file),types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml'};
+    send(res,200,content,types[ext]||'application/octet-stream');
   });
 });
-
-server.listen(PORT, () => {
-  console.log('SOFT AI ROOM server: http://localhost:' + PORT);
-  if (!API_BASE_URL || !API_KEY || !AI_MODEL) console.log('AI API не настроен — добавьте переменные окружения из .env.example');
-});
+server.listen(PORT,()=>console.log('SOFT AI ROOM listening on '+PORT));
