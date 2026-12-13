@@ -1,19 +1,22 @@
-# SOFT AI ROOM — v1
+# SOFT AI ROOM — version 1.1
 
-Первая техническая версия платформы: интерфейс, локальные комнаты, выбор моделей из серверного каталога, независимые ответы и последовательный AI Team.
+## Added in v1.1
+- Team role assignment per selected model.
+- Optional shared team instructions.
+- Sequential handoff: each model receives the prior participants' output.
+- Last selected model is instructed to combine the work into a practical final answer.
+- Role choices: analyst, planner, designer, developer, researcher, critic, writer, general assistant.
 
-## Что уже работает в коде
-- Светлая/тёмная темы и адаптация под телефон.
-- Комнаты и история в localStorage текущего браузера.
-- Три режима: один ИИ, сравнение ответов, AI Team.
-- Каталог моделей загружается с сервера.
-- Серверный прокси поддерживает несколько OpenAI-compatible провайдеров.
-- AI Team передаёт ответы предыдущих участников следующим моделям.
-- API-ключи остаются только в переменных окружения сервера.
+## Current capabilities
+- Responsive light/dark UI.
+- Rooms and history saved in the current browser (localStorage only).
+- Solo, independent comparison, and sequential AI Team.
+- Server-side multi-provider proxy for OpenAI-compatible chat-completions APIs.
+- Model catalogue configured by the site owner with AI_PROVIDERS_JSON.
 - Health endpoint: GET /api/health.
 
-## Конфигурация провайдеров
-В серверном окружении задаётся секретная переменная AI_PROVIDERS_JSON. Пример структуры (это шаблон, не рабочие ключи):
+## Provider configuration
+Set the server environment variable AI_PROVIDERS_JSON to a JSON array, for example:
 
 ```json
 [
@@ -23,32 +26,20 @@
     "baseUrl": "https://api.provider.example/v1",
     "apiKey": "SECRET_KEY",
     "models": [
-      { "id": "model-a", "name": "Model A", "model": "provider/model-a" },
-      { "id": "model-b", "name": "Model B", "model": "provider/model-b" }
+      { "id": "model-a", "name": "Model A", "model": "provider/model-a" }
     ]
   }
 ]
 ```
 
-Каждый провайдер может иметь собственный baseUrl и ключ. Клиент получает только id, название и имя провайдера — секреты и внутренние адреса API не отправляются в браузер.
+This example is illustrative only. Never commit real API keys to GitHub or send them in chat.
 
-## Важно о пользовательских API и подписках
-В этой версии каталог формируется владельцем платформы через серверную конфигурацию. Безопасное подключение личных API-ключей каждого пользователя требует аккаунтов, изолированного хранилища секретов, шифрования, контроля доступа, лимитов и защиты от злоупотреблений. Не просите пользователей отправлять ключи в чат и никогда не сохраняйте их в localStorage или публичном репозитории.
+## Important limitations
+- The catalogue is currently configured by the platform owner. End-user BYOK (personal API keys) is not yet implemented.
+- No registration, user database, cross-device sync, subscription billing, or per-user usage quotas yet.
+- Do not charge users until subscription entitlements, payment verification, cancellation, refunds, and usage limits are implemented and tested.
+- For commercial use, add authentication, encrypted per-user secret storage, access controls, abuse protection, audit logs, rate limits, privacy policy, terms, and GDPR-compatible data handling.
+- Code/site creation currently means generating instructions and code in chat; there is no isolated code runner, file workspace, or live website preview yet.
 
-Подписки и платежи пока не включены. Нельзя брать оплату за функции, которые ещё не реализованы. До запуска коммерческих аккаунтов, платежей и внешних API пользователь должен проверить возрастные требования и условия провайдеров с помощью взрослого.
-
-## Запуск
-- Node.js 20+
-- npm start
-- задайте AI_PROVIDERS_JSON в настройках хостинга.
-- Откройте URL самого Node-сервера. GitHub Pages не запускает server.js и API-маршруты.
-
-## Что ещё не реализовано
-- Регистрация и вход.
-- Облачная синхронизация комнат между устройствами.
-- Личные API-подключения пользователей.
-- Платёжная система, тарифы и квоты.
-- Загрузка файлов, инструменты для запуска/предпросмотра проектов.
-- Ограничение запросов на уровне пользователя и админ-панель.
-
-Это ранний MVP-каркас, а не готовый коммерческий сервис.
+## Run
+Requires Node.js 20+. Set AI_PROVIDERS_JSON in the hosting provider's secret environment settings, run npm start, and open the Node server URL. GitHub Pages serves static files only and cannot run server.js.
