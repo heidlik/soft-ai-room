@@ -4,7 +4,7 @@
 
 A multi-model AI workspace focused on user-assembled AI teams.
 
-## Version 1.2
+## Version 1.3
 - Solo chat
 - Independent model comparison
 - Sequential AI Team with configurable roles and shared instructions
@@ -13,6 +13,9 @@ A multi-model AI workspace focused on user-assembled AI teams.
 - Local chat backup export/import (JSON)
 - One-click copying of AI responses
 - 60-second timeout for upstream model requests
+- Scrollable sidebar with a reachable guest/account area
+- Clear empty-catalog state explaining why AI messages cannot yet be sent
+- Setup notes for the free OpenRouter model router (server key required)
 
 See [SETUP.md](SETUP.md) for deployment configuration and current limitations.
 
