@@ -54,10 +54,7 @@ body.dark .app:after{content:"";position:fixed;inset:0;pointer-events:none;backg
       <button class="mode" data-mode="team">Командная работа<small>AI обсуждают и улучшают ответ</small></button>
     </div>
     <div class="models" id="models">
-      <button class="model-chip selected" data-model="GPT"><span class="model-dot"></span> GPT</button>
-      <button class="model-chip selected" data-model="Claude"><span class="model-dot"></span> Claude</button>
-      <button class="model-chip" data-model="DeepSeek"><span class="model-dot"></span> DeepSeek</button>
-      <button class="model-chip" data-model="Gemini"><span class="model-dot"></span> Gemini</button>
+      <button class="model-chip selected" data-model="Qwen"><span class="model-dot"></span> Qwen 2.5 · локальная</button>
     </div>
     <div class="messages" id="messages"></div>
     <div class="composer">
@@ -69,20 +66,33 @@ body.dark .app:after{content:"";position:fixed;inset:0;pointer-events:none;backg
 </main>
 </div>
 <script>
-const body=document.body,themeBtn=document.getElementById('themeBtn'),themeLabel=document.getElementById('themeLabel');
-themeBtn.addEventListener('click',()=>{body.classList.toggle('dark');const dark=body.classList.contains('dark');themeBtn.textContent=dark?'☀':'☾';themeLabel.textContent=dark?'Тёмная тема':'Светлая тема';document.querySelector('meta[name="theme-color"]').content=dark?'#10111b':'#f8f7fb'});
-let currentMode='solo',roomCount=1;
-const modeHint=document.getElementById('modeHint');
-document.querySelectorAll('.mode').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===btn));currentMode=btn.dataset.mode;modeHint.textContent=currentMode==='solo'?'Каждая выбранная модель ответит отдельно':'Модели будут работать как одна команда'}));
-document.querySelectorAll('.model-chip').forEach(btn=>btn.addEventListener('click',()=>{btn.classList.toggle('selected')}));
-const prompt=document.getElementById('prompt'),messages=document.getElementById('messages'),welcome=document.getElementById('welcome');
-function send(){const value=prompt.value.trim();if(!value)return;const selected=[...document.querySelectorAll('.model-chip.selected')].map(x=>x.dataset.model);if(!selected.length){modeHint.textContent='Выбери хотя бы одну модель';return}
-welcome.style.display='none';const user=document.createElement('div');user.className='message user';user.textContent=value;messages.appendChild(user);
-const note=document.createElement('div');note.className='message';const who=document.createElement('div');who.className='who';who.textContent=currentMode==='solo'?'ЗАПРОС · '+selected.join(' / '):'КОМАНДНАЯ РАБОТА · '+selected.join(' → ');const text=document.createElement('div');text.textContent='Интерфейс готов. Подключение AI-моделей будет следующим этапом — сейчас сообщения отображаются локально и не отправляются внешним сервисам.';note.append(who,text);messages.appendChild(note);prompt.value='';document.getElementById('workspace').scrollTo({top:document.getElementById('workspace').scrollHeight,behavior:'smooth'})}
-document.getElementById('sendBtn').addEventListener('click',send);prompt.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
-function newRoom(){roomCount++;messages.innerHTML='';welcome.style.display='block';prompt.value='';document.getElementById('roomTitle').textContent='Новая комната '+roomCount;const item=document.createElement('button');item.className='room active';item.textContent='✦ Новая комната '+roomCount;document.querySelectorAll('.room').forEach(x=>x.classList.remove('active'));document.getElementById('roomList').prepend(item);item.addEventListener('click',()=>{document.querySelectorAll('.room').forEach(x=>x.classList.toggle('active',x===item));document.getElementById('roomTitle').textContent=item.textContent.replace('✦ ','')});document.getElementById('sidebar').classList.remove('open')}
-document.getElementById('newChat').addEventListener('click',newRoom);
-document.getElementById('menuBtn').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const body=document.body,themeBtn=$('#themeBtn'),themeLabel=$('#themeLabel');
+const STORAGE='soft-ai-room-v1';
+let state={rooms:[],activeId:null,mode:'solo',theme:'light'};
+try{const saved=JSON.parse(localStorage.getItem(STORAGE)||'null');if(saved)state={...state,...saved}}catch{}
+const makeRoom=()=>({id:crypto.randomUUID(),title:'Новая комната',messages:[],mode:state.mode,model:'qwen2.5:3b'});
+if(!state.rooms.length){const r=makeRoom();state.rooms=[r];state.activeId=r.id}
+if(!state.rooms.some(r=>r.id===state.activeId))state.activeId=state.rooms[0].id;
+const active=()=>state.rooms.find(r=>r.id===state.activeId);
+function save(){localStorage.setItem(STORAGE,JSON.stringify(state))}
+function setTheme(){body.classList.toggle('dark',state.theme==='dark');themeBtn.textContent=state.theme==='dark'?'☀':'☾';themeLabel.textContent=state.theme==='dark'?'Тёмная тема':'Светлая тема';document.querySelector('meta[name="theme-color"]').content=state.theme==='dark'?'#10111b':'#f8f7fb'}
+themeBtn.addEventListener('click',()=>{state.theme=state.theme==='dark'?'light':'dark';save();setTheme()});setTheme();
+function renderRooms(){const list=$('#roomList');list.innerHTML='';state.rooms.forEach(r=>{const b=document.createElement('button');b.className='room'+(r.id===state.activeId?' active':'');b.textContent='✦ '+r.title;b.addEventListener('click',()=>{state.activeId=r.id;save();render()});list.append(b)})}
+function renderMessages(){const box=$('#messages');box.innerHTML='';active().messages.forEach(m=>{const el=document.createElement('div');el.className='message'+(m.role==='user'?' user':'');if(m.role!=='user'){const who=document.createElement('div');who.className='who';who.textContent=m.name||'QWEN 2.5';el.append(who)}const txt=document.createElement('div');txt.textContent=m.content;el.append(txt);box.append(el)})}
+function render(){const r=active();renderRooms();$('#roomTitle').textContent=r.title;$('#welcome').style.display=r.messages.length?'none':'block';$('#prompt').value='';$$('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===r.mode));state.mode=r.mode;renderMessages();$('#modeHint').textContent='Локальная модель · Qwen 2.5 3B';}
+function newRoom(){const r=makeRoom();state.rooms.unshift(r);state.activeId=r.id;save();render();$('#sidebar').classList.remove('open')}
+$('#newChat').addEventListener('click',newRoom);
+$('#menuBtn').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
+$$('.mode').forEach(btn=>btn.addEventListener('click',()=>{active().mode=btn.dataset.mode;state.mode=btn.dataset.mode;save();$$('.mode').forEach(x=>x.classList.toggle('active',x===btn));$('#modeHint').textContent=btn.dataset.mode==='solo'?'Локальная модель отвечает на запрос':'Командный режим появится после подключения нескольких моделей'}));
+$$('.model-chip').forEach(btn=>{btn.classList.toggle('selected',btn.dataset.model==='Qwen');btn.addEventListener('click',()=>{$$('.model-chip').forEach(x=>x.classList.toggle('selected',x===btn))})});
+async function send(){const value=$('#prompt').value.trim();if(!value)return;const r=active();r.messages.push({role:'user',content:value});if(r.messages.length===1){r.title=value.slice(0, thirty=34)+(value.length>34?'…':'')}$('#prompt').value='';render();const waiting={role:'assistant',name:'QWEN 2.5 · отвечает…',content:'Подключаю локальную модель…'};r.messages.push(waiting);renderMessages();save();
+try{const response=await fetch('http://localhost:11434/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'qwen2.5:3b',messages:r.messages.filter(m=>m.role==='user'||m.role==='assistant').slice(0,-1).map(m=>({role:m.role,content:m.content})),stream:false})}) ;
+if(!response.ok)throw new Error('Ollama ответила с ошибкой: '+response.status);
+const data=await response.json();waiting.name='QWEN 2.5';waiting.content=data.message?.content||'Модель вернула пустой ответ.';save();renderMessages();
+}catch(e){waiting.name='НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ';waiting.content='Не удалось связаться с Ollama на этом компьютере. Проверь, что Ollama запущена, модель qwen2.5:3b установлена и разрешён доступ с сайта.\n\nПодробности: '+e.message;save();renderMessages()}}
+$('#sendBtn').addEventListener('click',send);$('#prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+render();
 </script>
 </body>
 </html>
