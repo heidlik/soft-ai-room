@@ -14,7 +14,7 @@ function loadProviders() {
 function modelCatalog() {
   return loadProviders().flatMap(p => p.models.filter(m => m && m.id && m.name && m.model).map(m => ({
     id: String(m.id), name: String(m.name), provider: String(p.name || p.id),
-    providerId: String(p.id), model: String(m.model), baseUrl: String(p.baseUrl).replace(/\\/+$/, '')
+    providerId: String(p.id), model: String(m.model), baseUrl: String(p.baseUrl).replace(/\/+$/, '')
   })));
 }
 function send(res, status, data, type='application/json; charset=utf-8') {
@@ -24,7 +24,7 @@ function send(res, status, data, type='application/json; charset=utf-8') {
 async function callModel(model, messages, system) {
   const provider = loadProviders().find(p => String(p.id) === model.providerId);
   if (!provider) throw new Error('Провайдер недоступен');
-  const upstream = await fetch(String(provider.baseUrl).replace(/\\/+$/, '') + '/chat/completions', {
+  const upstream = await fetch(String(provider.baseUrl).replace(/\/+$/, '') + '/chat/completions', {
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+provider.apiKey},
     body:JSON.stringify({model:model.model,messages:[...(system?[{role:'system',content:system}]:[]),...messages],temperature:0.7})
@@ -81,7 +81,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,{error:'Method not allowed'});
   const pathname=decodeURIComponent(url.pathname);
-  const requested=pathname==='/'?'index.html':pathname.replace(/^\\/+/, '');
+  const requested=pathname==='/'?'index.html':pathname.replace(/^\/+/, '');
   const file=path.resolve(ROOT,requested);
   if(!file.startsWith(ROOT+path.sep)&&file!==path.join(ROOT,'index.html'))return send(res,403,{error:'Forbidden'});
   fs.readFile(file,(err,content)=>{
