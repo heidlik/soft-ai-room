@@ -1,4 +1,4 @@
-// SOFT AI ROOM v1 — multi-provider, multi-model server proxy.
+// SOFT AI ROOM v1.2 — multi-provider, multi-model server proxy.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,7 +27,8 @@ async function callModel(model, messages, system) {
   const upstream = await fetch(String(provider.baseUrl).replace(/\/+$/, '') + '/chat/completions', {
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+provider.apiKey},
-    body:JSON.stringify({model:model.model,messages:[...(system?[{role:'system',content:system}]:[]),...messages],temperature:0.7})
+    body:JSON.stringify({model:model.model,messages:[...(system?[{role:'system',content:system}]:[]),...messages],temperature:0.7}),
+    signal:AbortSignal.timeout(60000)
   });
   const result = await upstream.json().catch(()=>({}));
   if (!upstream.ok) throw new Error('Провайдер вернул ошибку '+upstream.status);
