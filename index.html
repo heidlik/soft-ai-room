@@ -54,7 +54,7 @@ body.dark .app:after{content:"";position:fixed;inset:0;pointer-events:none;backg
       <button class="mode" data-mode="team">Командная работа<small>AI обсуждают и улучшают ответ</small></button>
     </div>
     <div class="models" id="models">
-      <button class="model-chip selected" data-model="Qwen"><span class="model-dot"></span> Qwen 2.5 · локальная</button>
+      <div class="model-chip selected"><span class="model-dot"></span> Первая AI-модель · подключение готовится</div>
     </div>
     <div class="messages" id="messages"></div>
     <div class="composer">
@@ -71,7 +71,7 @@ const body=document.body,themeBtn=$('#themeBtn'),themeLabel=$('#themeLabel');
 const STORAGE='soft-ai-room-v1';
 let state={rooms:[],activeId:null,mode:'solo',theme:'light'};
 try{const saved=JSON.parse(localStorage.getItem(STORAGE)||'null');if(saved)state={...state,...saved}}catch{}
-const makeRoom=()=>({id:crypto.randomUUID(),title:'Новая комната',messages:[],mode:state.mode,model:'qwen2.5:3b'});
+const makeRoom=()=>({id:crypto.randomUUID(),title:'Новая комната',messages:[],mode:state.mode,model:'cloud-ai'});
 if(!state.rooms.length){const r=makeRoom();state.rooms=[r];state.activeId=r.id}
 if(!state.rooms.some(r=>r.id===state.activeId))state.activeId=state.rooms[0].id;
 const active=()=>state.rooms.find(r=>r.id===state.activeId);
@@ -80,17 +80,42 @@ function setTheme(){body.classList.toggle('dark',state.theme==='dark');themeBtn.
 themeBtn.addEventListener('click',()=>{state.theme=state.theme==='dark'?'light':'dark';save();setTheme()});setTheme();
 function renderRooms(){const list=$('#roomList');list.innerHTML='';state.rooms.forEach(r=>{const b=document.createElement('button');b.className='room'+(r.id===state.activeId?' active':'');b.textContent='✦ '+r.title;b.addEventListener('click',()=>{state.activeId=r.id;save();render()});list.append(b)})}
 function renderMessages(){const box=$('#messages');box.innerHTML='';active().messages.forEach(m=>{const el=document.createElement('div');el.className='message'+(m.role==='user'?' user':'');if(m.role!=='user'){const who=document.createElement('div');who.className='who';who.textContent=m.name||'QWEN 2.5';el.append(who)}const txt=document.createElement('div');txt.textContent=m.content;el.append(txt);box.append(el)})}
-function render(){const r=active();renderRooms();$('#roomTitle').textContent=r.title;$('#welcome').style.display=r.messages.length?'none':'block';$('#prompt').value='';$$('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===r.mode));state.mode=r.mode;renderMessages();$('#modeHint').textContent='Локальная модель · Qwen 2.5 3B';}
+function render(){const r=active();renderRooms();$('#roomTitle').textContent=r.title;$('#welcome').style.display=r.messages.length?'none':'block';$('#prompt').value='';$$('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===r.mode));state.mode=r.mode;renderMessages();$('#modeHint').textContent='Облачная AI-модель · сервер ещё не настроен';}
 function newRoom(){const r=makeRoom();state.rooms.unshift(r);state.activeId=r.id;save();render();$('#sidebar').classList.remove('open')}
 $('#newChat').addEventListener('click',newRoom);
 $('#menuBtn').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
 $$('.mode').forEach(btn=>btn.addEventListener('click',()=>{active().mode=btn.dataset.mode;state.mode=btn.dataset.mode;save();$$('.mode').forEach(x=>x.classList.toggle('active',x===btn));$('#modeHint').textContent=btn.dataset.mode==='solo'?'Локальная модель отвечает на запрос':'Командный режим появится после подключения нескольких моделей'}));
 $$('.model-chip').forEach(btn=>{btn.classList.toggle('selected',btn.dataset.model==='Qwen');btn.addEventListener('click',()=>{$$('.model-chip').forEach(x=>x.classList.toggle('selected',x===btn))})});
-async function send(){const value=$('#prompt').value.trim();if(!value)return;const r=active();r.messages.push({role:'user',content:value});if(r.messages.length===1){r.title=value.slice(0,34)+(value.length>34?'…':'')}$('#prompt').value='';render();const waiting={role:'assistant',name:'QWEN 2.5 · отвечает…',content:'Подключаю локальную модель…'};r.messages.push(waiting);renderMessages();save();
-try{const response=await fetch('http://localhost:11434/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'qwen2.5:3b',messages:r.messages.filter(m=>m.role==='user'||m.role==='assistant').slice(0,-1).map(m=>({role:m.role,content:m.content})),stream:false})}) ;
-if(!response.ok)throw new Error('Ollama ответила с ошибкой: '+response.status);
-const data=await response.json();waiting.name='QWEN 2.5';waiting.content=data.message?.content||'Модель вернула пустой ответ.';save();renderMessages();
-}catch(e){waiting.name='НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ';waiting.content='Не удалось связаться с Ollama на этом компьютере. Проверь, что Ollama запущена, модель qwen2.5:3b установлена и разрешён доступ с сайта.\n\nПодробности: '+e.message;save();renderMessages()}}
+async function send(){
+  const value=$('#prompt').value.trim();
+  if(!value)return;
+  const r=active();
+  r.messages.push({role:'user',content:value});
+  if(r.messages.length===1)r.title=value.slice(0,34)+(value.length>34?'…':'');
+  $('#prompt').value='';
+  render();
+  const waiting={role:'assistant',name:'AI · отвечает…',content:'Отправляю запрос на сервер…'};
+  r.messages.push(waiting);
+  renderMessages();
+  save();
+  $('#sendBtn').disabled=true;
+  try{
+    const response=await fetch('/api/chat',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:r.messages.filter(m=>m.role==='user'||m.role==='assistant').slice(0,-1).map(m=>({role:m.role,content:m.content})),mode:r.mode})
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||('Ошибка сервера: '+response.status));
+    waiting.name=data.model||'AI';
+    waiting.content=data.reply||'Сервер вернул пустой ответ.';
+    save();renderMessages();
+  }catch(e){
+    waiting.name='AI ПОКА НЕ ПОДКЛЮЧЁН';
+    waiting.content='Интерфейс готов, но сервер или настройки AI ещё не подключены.\n\n'+e.message;
+    save();renderMessages();
+  }finally{$('#sendBtn').disabled=false}
+}
 $('#sendBtn').addEventListener('click',send);$('#prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
 render();
 </script>
