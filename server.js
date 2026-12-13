@@ -58,17 +58,38 @@ const server=http.createServer(async(req,res)=>{
         if(mode==='solo'&&selected.length>1)selected.splice(1);
         const replies=[];
         if(mode==='team'){
+          const rolePrompts={
+            analyst:'Проанализируй задачу, выдели требования, ограничения и критерии хорошего результата.',
+            planner:'Разработай план, структуру и последовательность действий для решения задачи.',
+            designer:'Продумай пользовательский опыт, визуальную концепцию, структуру интерфейса и удобство.',
+            developer:'Предложи техническую реализацию, архитектуру и код там, где это уместно.',
+            researcher:'Разбери предметную область, перечисли важные факты и обозначь, что требует проверки.',
+            critic:'Критически проверь предыдущие предложения, найди слабые места, противоречия и возможные ошибки.',
+            writer:'Собери идеи в ясный, последовательный и хорошо оформленный материал.',
+            general:'Выполни свою часть задачи максимально полезно и конкретно.'
+          };
+          const roles=body.teamRoles&&typeof body.teamRoles==='object'?body.teamRoles:{};
+          const teamInstructions=typeof body.teamInstructions==='string'?body.teamInstructions.slice(0,2000):'';
           let shared=[...messages];
           for(let i=0;i<selected.length;i++){
             const model=selected[i];
-            const system='Ты участник команды SOFT AI ROOM. Выполни свою часть задачи. Учитывай предыдущие ответы других участников, проверяй их критически и улучшай результат. Если ты последний участник, подготовь наиболее полезный итог. Не утверждай, что запускал код или проверял сайт, если этого не делал.';
+            const role=Object.hasOwn(rolePrompts,roles[model.id])?roles[model.id]:'general';
+            const finalMember=i===selected.length-1;
+            const system=[
+              'Ты участник команды SOFT AI ROOM.',
+              'Твоя роль: '+role+'. '+rolePrompts[role],
+              teamInstructions?'Дополнительные пожелания пользователя: '+teamInstructions:'',
+              'Учитывай предыдущие ответы участников, не повторяй их без необходимости, исправляй явные ошибки и отмечай сомнения.',
+              finalMember?'Ты последний участник команды: кроме своей роли, подготовь цельный, практичный итог, объединив лучшие идеи предыдущих участников.':'Пока не пиши общий финальный ответ, сосредоточься на своей роли.',
+              'Не утверждай, что запускал код, открывал сайты или проверял результат, если этого фактически не делал.'
+            ].filter(Boolean).join(' ');
             try{
               const content=await callModel(model,shared,system);
-              replies.push({name:model.name+' · '+model.provider,content});
+              replies.push({name:model.name+' · '+model.provider+' · '+(rolePrompts[role].split('.')[0]),content});
               shared=[...shared,{role:'assistant',content:'Ответ участника '+model.name+': '+content}];
             }catch(e){replies.push({name:model.name+' · ошибка',content:e.message,error:true});}
           }
-          return send(res,200,{mode,replies,summary:replies.filter(x=>!x.error).length>0?'Команда завершила доступные этапы. Проверь ответы участников перед использованием результата.':''});
+          return send(res,200,{mode,replies,summary:replies.filter(x=>!x.error).length>0?'Последний участник подготовил общий результат. Проверь факты и протестируй технические решения перед использованием.':'Команда не смогла завершить задачу.'});
         }
         const results=await Promise.all(selected.map(async model=>{
           try{return {name:model.name+' · '+model.provider,content:await callModel(model,messages,'')}}
