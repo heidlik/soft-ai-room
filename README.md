@@ -2,13 +2,15 @@
 
 **One room. Multiple minds. Better results.**
 
-SOFT AI ROOM — multi-model AI workspace. The first MVP includes a model catalog, independent model comparison, and sequential multi-agent teamwork.
+A multi-model AI workspace focused on user-assembled AI teams.
 
-## Current status
-- Frontend and responsive UI
-- Local chat rooms/history
-- Solo, compare, and AI Team modes
-- Server-side multi-provider proxy (OpenAI-compatible APIs)
-- Server-configured model catalog
+## Version 1.1
+- Solo chat
+- Independent model comparison
+- Sequential AI Team with configurable roles and shared instructions
+- Multi-provider server-side API proxy
+- Responsive light/dark interface
 
-See [SETUP.md](SETUP.md) for configuration and limitations.
+See [SETUP.md](SETUP.md) for deployment configuration and current limitations.
+
+**Not yet a production SaaS:** authentication, cloud sync, end-user BYOK vault, subscription billing, quotas, and code execution sandbox are not implemented yet.
