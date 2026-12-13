@@ -1,0 +1,12 @@
+{
+  "name": "soft-ai-room",
+  "version": "0.2.0",
+  "private": true,
+  "description": "SOFT AI ROOM — multi-model workspace",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
