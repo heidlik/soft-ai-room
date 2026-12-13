@@ -4,12 +4,15 @@
 
 A multi-model AI workspace focused on user-assembled AI teams.
 
-## Version 1.1
+## Version 1.2
 - Solo chat
 - Independent model comparison
 - Sequential AI Team with configurable roles and shared instructions
 - Multi-provider server-side API proxy
 - Responsive light/dark interface
+- Local chat backup export/import (JSON)
+- One-click copying of AI responses
+- 60-second timeout for upstream model requests
 
 See [SETUP.md](SETUP.md) for deployment configuration and current limitations.
 
