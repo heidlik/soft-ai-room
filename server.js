@@ -49,7 +49,7 @@ async function callModel(model, messages, system) {
   if (!upstream.ok) throw new Error('Провайдер вернул ошибку '+upstream.status);
   const content=result.choices?.[0]?.message?.content;
   if(typeof content!=='string'||!content.trim()) throw new Error('Модель не вернула текстовый ответ');
-  return content;
+  return {content, actualModel:String(result.model || model.model)};
 }
 
 const AUTH_COOKIE = 'soft_room_session';
@@ -150,16 +150,18 @@ const server=http.createServer(async(req,res)=>{
               'Не утверждай, что запускал код, открывал сайты или проверял результат, если этого фактически не делал.'
             ].filter(Boolean).join(' ');
             try{
-              const content=await callModel(model,shared,system);
-              replies.push({name:model.name+' · '+model.provider+' · '+(rolePrompts[role].split('.')[0]),content});
+              const result=await callModel(model,shared,system+' Техническая идентификация: модель '+model.model+'; провайдер '+model.provider+'. Не называй себя другой моделью и не выдумывай сведения о своей версии.');
+              const content=result.content;
+              replies.push({name:model.name+' · '+model.provider+' · '+(rolePrompts[role].split('.')[0]),provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,content});
               shared=[...shared,{role:'assistant',content:'Ответ участника '+model.name+': '+content}];
             }catch(e){replies.push({name:model.name+' · ошибка',content:e.message,error:true});}
           }
           return send(res,200,{mode,replies,summary:replies.filter(x=>!x.error).length>0?'Последний участник подготовил общий результат. Проверь факты и протестируй технические решения перед использованием.':'Команда не смогла завершить задачу.'});
         }
         const results=await Promise.all(selected.map(async model=>{
-          try{return {name:model.name+' · '+model.provider,content:await callModel(model,messages,'')}}
-          catch(e){return {name:model.name+' · ошибка',content:e.message,error:true}}
+          const identity='Ты работаешь внутри SOFT AI ROOM. Твоя настроенная модель: '+model.model+'. Провайдер: '+model.provider+'. Если спрашивают о твоей модели или провайдере, называй именно эти значения. Не утверждай, что ты GPT-4 или другая модель, если это не соответствует указанному идентификатору. Не выдумывай дату отсечения знаний и наличие доступа к интернету; честно сообщай об ограничениях доступных инструментов.';
+          try{const result=await callModel(model,messages,identity);return {name:model.name+' · '+model.provider,provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,content:result.content}}
+          catch(e){return {name:model.name+' · ошибка',provider:model.provider,requestedModel:model.model,content:e.message,error:true}}
         }));
         return send(res,200,{mode,replies:results});
       }catch(e){return send(res,400,{error:'Не удалось обработать запрос. Проверь формат сообщения.'})}
