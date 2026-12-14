@@ -9,8 +9,22 @@ const ROOT = __dirname;
 function loadProviders() {
   try {
     const value = JSON.parse(process.env.AI_PROVIDERS_JSON || '[]');
-    return Array.isArray(value) ? value.filter(p => p && p.id && p.baseUrl && p.apiKey && Array.isArray(p.models)) : [];
-  } catch { return []; }
+    const configured = Array.isArray(value) ? value.filter(p => p && p.id && p.baseUrl && p.apiKey && Array.isArray(p.models)) : [];
+    if (configured.length) return configured;
+  } catch {}
+  // Simple Groq setup: keep the secret on the server, never in the browser.
+  if (process.env.GROQ_API_KEY) return [{
+    id: 'groq',
+    name: 'Groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    apiKey: process.env.GROQ_API_KEY,
+    models: [
+      { id: 'gpt-oss-20b', name: 'GPT OSS 20B', model: 'openai/gpt-oss-20b' },
+      { id: 'gpt-oss-120b', name: 'GPT OSS 120B', model: 'openai/gpt-oss-120b' },
+      { id: 'qwen-3.8-27b', name: 'Qwen 3.8 27B', model: 'qwen/qwen3.8-27b' }
+    ]
+  }];
+  return [];
 }
 function modelCatalog() {
   return loadProviders().flatMap(p => p.models.filter(m => m && m.id && m.name && m.model).map(m => ({
