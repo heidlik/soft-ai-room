@@ -57,6 +57,35 @@ body{min-height:100vh;height:auto;overflow-x:hidden;overflow-y:auto}
  .room-list{flex:0 0 auto;max-height:34vh;min-height:70px}
 }
 
+
+/* ChatGPT-like response typography and Markdown */
+.message{white-space:normal;max-width:100%;font-size:14px;line-height:1.75}
+.message.user{white-space:pre-wrap;max-width:88%}
+.message-body{min-width:0;overflow-wrap:anywhere}
+.message-body>*:first-child{margin-top:0}
+.message-body>*:last-child{margin-bottom:0}
+.message-body p{margin:0 0 12px}
+.message-body h1,.message-body h2,.message-body h3,.message-body h4{line-height:1.3;letter-spacing:-.35px;margin:20px 0 9px}
+.message-body h1{font-size:1.45em}.message-body h2{font-size:1.25em}.message-body h3{font-size:1.1em}
+.message-body ul,.message-body ol{padding-left:24px;margin:8px 0 14px}
+.message-body li{padding-left:3px;margin:4px 0}
+.message-body blockquote{margin:12px 0;padding:9px 14px;border-left:3px solid var(--accent);background:var(--panel2);border-radius:0 9px 9px 0;color:var(--muted)}
+.message-body a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.message-body table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12px;line-height:1.5}
+.table-wrap{width:100%;overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:10px}
+.message-body th,.message-body td{padding:9px 11px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-width:95px}
+.message-body th{background:var(--panel2);font-weight:700}
+.message-body tr:last-child td{border-bottom:0}
+.message-body th:last-child,.message-body td:last-child{border-right:0}
+.message-body code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.88em;background:var(--panel2);padding:2px 5px;border-radius:5px}
+.message-body pre{position:relative;overflow-x:auto;padding:15px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);margin:12px 0}
+.message-body pre code{padding:0;background:transparent;font-size:12px;line-height:1.6}
+.message-body hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+.message-sources{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.message-sources strong{display:block;margin-bottom:6px;color:var(--text)}
+.message-sources a{display:block;margin:4px 0;color:var(--accent);overflow-wrap:anywhere}
+.web-search-control{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);cursor:pointer;user-select:none}
+.web-search-control input{accent-color:var(--accent);width:14px;height:14px}
 </style>
 </head>
 <body><div class="app">
@@ -69,7 +98,8 @@ body{min-height:100vh;height:auto;overflow-x:hidden;overflow-y:auto}
 <section class="workspace" id="workspace"><div class="welcome" id="welcome"><div class="eyebrow"><span class="dot"></span> Одно пространство — несколько AI</div><h1>Думай шире.<br><span class="gradient-text">Создавай вместе с AI.</span></h1><p>Выбирай модели, собирай команду и решай задачи вместе.</p></div>
 <div class="mode-wrap" aria-label="Режим работы"><button class="mode active" data-mode="solo">Общий чат<small>Один выбранный ИИ</small></button><button class="mode" data-mode="compare">Сравнение<small>Ответы рядом</small></button><button class="mode" data-mode="team">AI Team<small>Работа по цепочке</small></button></div>
 <div class="model-area"><div class="model-head"><strong>ТВОЯ AI-КОМАНДА</strong><span id="modelCount">Загрузка каталога…</span></div><div class="models" id="models"><div class="model-empty">Загружаем доступные модели…</div></div></div>
-<div class="team-panel" id="teamPanel"><div class="team-panel-head"><strong>НАСТРОЙКА AI TEAM</strong><span>Назначь роль каждой модели</span></div><textarea class="team-note" id="teamInstructions" rows="2" placeholder="Дополнительные инструкции команде (необязательно)…"></textarea><div class="team-roles" id="teamRoles"></div><div class="team-tip">Модели работают по очереди. Каждая следующая получает предыдущие ответы. Последняя модель дополнительно сформирует общий итог.</div></div><div class="messages" id="messages"></div><div class="composer"><textarea id="prompt" rows="2" placeholder="Напиши задачу: вопрос, код, сайт, идея или документ…" aria-label="Сообщение"></textarea><div class="composer-foot"><span class="composer-hint" id="modeHint">Выбери одну или несколько моделей</span><button class="send-btn" id="sendBtn" aria-label="Отправить">↑</button></div></div><div class="footer-note">SOFT AI ROOM · One room. Multiple minds. Better results.</div></section></main></div>
+<div class="team-panel" id="teamPanel"><div class="team-panel-head"><strong>НАСТРОЙКА AI TEAM</strong><span>Назначь роль каждой модели</span></div><textarea class="team-note" id="teamInstructions" rows="2" placeholder="Дополнительные инструкции команде (необязательно)…"></textarea><div class="team-roles" id="teamRoles"></div><div class="team-tip">Модели работают по очереди. Каждая следующая получает предыдущие ответы. Последняя модель дополнительно сформирует общий итог.</div></div><div class="messages" id="messages"></div><div class="composer"><textarea id="prompt" rows="2" placeholder="Напиши задачу: вопрос, код, сайт, идея или документ…" aria-label="Сообщение"></textarea><div class="composer-foot"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span class="composer-hint" id="modeHint">Выбери одну или несколько моделей</span><label class="web-search-control" title="Поиск актуальной информации в интернете"><input type="checkbox" id="webSearchToggle"><span>Поиск в интернете</span></label></div><button class="send-btn" id="sendBtn" aria-label="Отправить">↑</button></div></div><div class="footer-note">SOFT AI ROOM · One room. Multiple minds. Better results.</div></section></main></div>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"><\/script><script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"><\/script>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STORAGE='soft-ai-room-v2';
 let state={rooms:[],activeId:null,mode:'solo',theme:'light',selectedModels:[],teamRoles:{},teamInstructions:''},catalog=[];
@@ -133,7 +163,7 @@ $('#exportBtn').onclick=()=>{try{const backup={format:'soft-ai-room-backup',vers
 $('#importBtn').onclick=()=>$('#importFile').click();
 $('#importFile').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>5*1024*1024){alert('Файл слишком большой. Максимум — 5 МБ.');return}try{const data=JSON.parse(await file.text());const incoming=data?.format==='soft-ai-room-backup'?data.state:data;if(!incoming||!Array.isArray(incoming.rooms)||incoming.rooms.length>500)throw Error('Файл не похож на резервную копию SOFT AI ROOM.');const clean=incoming.rooms.filter(r=>r&&typeof r.id==='string'&&Array.isArray(r.messages)).map(r=>({id:r.id,title:String(r.title||'Импортированная комната').slice(0,100),mode:['solo','compare','team'].includes(r.mode)?r.mode:'solo',messages:r.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').slice(-500).map(m=>({role:m.role,name:String(m.name||'').slice(0,120),content:m.content.slice(0,20000),error:!!m.error}))}));if(!clean.length)throw Error('В резервной копии нет комнат.');const known=new Set(state.rooms.map(r=>r.id));const fresh=clean.map(r=>known.has(r.id)?{...r,id:crypto.randomUUID(),title:r.title+' · импорт'}:r);const merged=[...fresh,...state.rooms].slice(0,500);const next={...state,rooms:merged,activeId:fresh[0].id};const previous=localStorage.getItem(STORAGE);try{localStorage.setItem(STORAGE,JSON.stringify(next))}catch(err){if(previous===null)localStorage.removeItem(STORAGE);else localStorage.setItem(STORAGE,previous);throw Error('Недостаточно места в памяти браузера.')}state=next;render();$('#sidebar').classList.remove('open');alert('Импортировано комнат: '+fresh.length)}catch(err){alert('Не удалось импортировать файл: '+err.message)}};
 async function send(){const value=$('#prompt').value.trim();if(!value)return;if(!state.selectedModels.length){alert('ИИ ещё не подключён. Открой инструкцию проекта в блоке «Твоя AI-команда».');return}const r=active();r.messages.push({role:'user',content:value});if(r.messages.length===1)r.title=value.slice(0,34)+(value.length>34?'…':'');$('#prompt').value='';render();const placeholder={role:'assistant',name:'SOFT AI ROOM · выполняю запрос',content:'Запрос отправлен выбранным моделям…'};r.messages.push(placeholder);renderMessages();save();$('#sendBtn').disabled=true;
-try{const history=r.messages.filter(m=>m.role==='user'||m.role==='assistant').slice(0,-1).map(m=>({role:m.role,content:m.content}));const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history,mode:r.mode,models:state.selectedModels,teamRoles:state.teamRoles,teamInstructions:state.teamInstructions})});const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.error||'Ошибка сервера '+res.status);r.messages.pop();(data.replies||[]).forEach(item=>r.messages.push({role:'assistant',name:item.name+(item.actualModel?' · '+item.actualModel:''),content:item.content,error:!!item.error}));if(data.summary)r.messages.push({role:'assistant',name:'SOFT AI ROOM · итог команды',content:data.summary});if(!data.replies?.length&&!data.summary)r.messages.push({role:'assistant',name:'SOFT AI ROOM',content:'Сервер не вернул ответ.'});save();renderMessages()
+try{const history=r.messages.filter(m=>m.role==='user'||m.role==='assistant').slice(0,-1).map(m=>({role:m.role,content:m.content}));const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history,mode:r.mode,models:state.selectedModels,teamRoles:state.teamRoles,teamInstructions:state.teamInstructions,webSearch:$('#webSearchToggle').checked})});const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.error||'Ошибка сервера '+res.status);r.messages.pop();(data.replies||[]).forEach((item,index)=>r.messages.push({role:'assistant',name:item.name+(item.actualModel?' · '+item.actualModel:''),content:item.content,error:!!item.error,sources:index===0?(data.sources||[]):[]}));if(data.summary)r.messages.push({role:'assistant',name:'SOFT AI ROOM · итог команды',content:data.summary});if(!data.replies?.length&&!data.summary)r.messages.push({role:'assistant',name:'SOFT AI ROOM',content:'Сервер не вернул ответ.'});save();renderMessages()
 }catch(e){placeholder.name='SOFT AI ROOM · ошибка';placeholder.content=e.message;placeholder.error=true;save();renderMessages()}finally{$('#sendBtn').disabled=false}}
 $('#sendBtn').onclick=send;$('#prompt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
 render();loadCatalog();
