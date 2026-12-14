@@ -52,6 +52,21 @@ async function callModel(model, messages, system) {
   return {content, actualModel:String(result.model || model.model)};
 }
 
+async function searchWeb(query) {
+  const apiKey = process.env.TAVILY_API_KEY;
+  if (!apiKey) throw new Error('Веб-поиск пока не настроен: добавь TAVILY_API_KEY в переменные Railway.');
+  const response = await fetch('https://api.tavily.com/search', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({api_key:apiKey, query:String(query).slice(0,500), topic:'general', search_depth:'basic', max_results:5, include_answer:false, include_raw_content:false}),
+    signal: AbortSignal.timeout(20000)
+  });
+  const data = await response.json().catch(()=>({}));
+  if (!response.ok) throw new Error('Сервис веб-поиска вернул ошибку '+response.status);
+  const results = Array.isArray(data.results) ? data.results.slice(0,5) : [];
+  return results.filter(x=>x&&x.url).map(x=>({title:String(x.title||x.url).slice(0,250),url:String(x.url),content:String(x.content||'').slice(0,2200)}));
+}
+
 const AUTH_COOKIE = 'soft_room_session';
 const SESSION_TTL = 7 * 24 * 60 * 60;
 const loginAttempts = new Map();
@@ -122,6 +137,15 @@ const server=http.createServer(async(req,res)=>{
         if(!selected.length)return send(res,400,{error:'Выбери хотя бы одну доступную модель.'});
         const mode=['solo','compare','team'].includes(body.mode)?body.mode:'solo';
         if(mode==='solo'&&selected.length>1)selected.splice(1);
+        let sources=[];
+        let webContext='';
+        if(body.webSearch===true){
+          try{
+            sources=await searchWeb(messages[messages.length-1].content);
+            if(!sources.length)webContext='Веб-поиск был выполнен, но подходящих результатов не найдено. Не выдумывай источники и честно сообщи об этом.';
+            else webContext='Актуальные результаты веб-поиска на '+new Date().toISOString()+':\\n'+sources.map((s,i)=>'['+(i+1)+'] '+s.title+'\\nURL: '+s.url+'\\nФрагмент: '+s.content).join('\\n\\n')+'\\nИспользуй эти материалы для актуальных фактов, сопоставляй источники, указывай номера [1], [2] в тексте. Не утверждай, что у тебя нет доступа к интернету в этом запросе. Если источники не подтверждают факт, так и скажи.';
+          }catch(e){return send(res,503,{error:e.message})}
+        }
         const replies=[];
         if(mode==='team'){
           const rolePrompts={
@@ -147,7 +171,8 @@ const server=http.createServer(async(req,res)=>{
               teamInstructions?'Дополнительные пожелания пользователя: '+teamInstructions:'',
               'Учитывай предыдущие ответы участников, не повторяй их без необходимости, исправляй явные ошибки и отмечай сомнения.',
               finalMember?'Ты последний участник команды: кроме своей роли, подготовь цельный, практичный итог, объединив лучшие идеи предыдущих участников.':'Пока не пиши общий финальный ответ, сосредоточься на своей роли.',
-              'Не утверждай, что запускал код, открывал сайты или проверял результат, если этого фактически не делал.'
+              'Не утверждай, что запускал код, открывал сайты или проверял результат, если этого фактически не делал.',
+              webContext
             ].filter(Boolean).join(' ');
             try{
               const result=await callModel(model,shared,system+' Техническая идентификация: модель '+model.model+'; провайдер '+model.provider+'. Не называй себя другой моделью и не выдумывай сведения о своей версии.');
@@ -156,14 +181,14 @@ const server=http.createServer(async(req,res)=>{
               shared=[...shared,{role:'assistant',content:'Ответ участника '+model.name+': '+content}];
             }catch(e){replies.push({name:model.name+' · ошибка',content:e.message,error:true});}
           }
-          return send(res,200,{mode,replies,summary:replies.filter(x=>!x.error).length>0?'Последний участник подготовил общий результат. Проверь факты и протестируй технические решения перед использованием.':'Команда не смогла завершить задачу.'});
+          return send(res,200,{mode,replies,sources,summary:replies.filter(x=>!x.error).length>0?'Последний участник подготовил общий результат. Проверь факты и протестируй технические решения перед использованием.':'Команда не смогла завершить задачу.'});
         }
         const results=await Promise.all(selected.map(async model=>{
-          const identity='Ты работаешь внутри SOFT AI ROOM. Твоя настроенная модель: '+model.model+'. Провайдер: '+model.provider+'. Если спрашивают о твоей модели или провайдере, называй именно эти значения. Не утверждай, что ты GPT-4 или другая модель, если это не соответствует указанному идентификатору. Не выдумывай дату отсечения знаний и наличие доступа к интернету; честно сообщай об ограничениях доступных инструментов.';
+          const identity='Ты работаешь внутри SOFT AI ROOM. Твоя настроенная модель: '+model.model+'. Провайдер: '+model.provider+'. Если спрашивают о твоей модели или провайдере, называй именно эти значения. Не утверждай, что ты GPT-4 или другая модель, если это не соответствует указанному идентификатору. Не выдумывай дату отсечения знаний. '+(webContext?'Для этого запроса тебе переданы результаты веб-поиска. Используй их, ссылайся на номера источников в квадратных скобках и не говори, что интернета нет. ':'Если веб-поиск не был включён, честно сообщай об ограничениях доступных инструментов.')+' '+webContext;
           try{const result=await callModel(model,messages,identity);return {name:model.name+' · '+model.provider,provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,content:result.content}}
           catch(e){return {name:model.name+' · ошибка',provider:model.provider,requestedModel:model.model,content:e.message,error:true}}
         }));
-        return send(res,200,{mode,replies:results});
+        return send(res,200,{mode,replies:results,sources});
       }catch(e){return send(res,400,{error:'Не удалось обработать запрос. Проверь формат сообщения.'})}
     });
     return;
