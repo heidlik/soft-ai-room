@@ -99,7 +99,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&url.pathname==='/api/health') return send(res,200,{ok:true,configured:modelCatalog().length>0});
   if(req.method==='GET'&&url.pathname==='/api/models') {
-    const models=modelCatalog().map(({id,name,provider})=>({id,name,provider}));
+    const models=modelCatalog().map(({id,name,provider,model})=>({id,name,provider,modelId:model}));
     return send(res,200,{models});
   }
   if(req.method==='POST'&&url.pathname==='/api/chat') {
