@@ -128,7 +128,17 @@ function save(){localStorage.setItem(STORAGE,JSON.stringify(state));scheduleClou
 function scheduleCloudSave(){if(!cloudReady||!currentUser)return;clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(()=>cloudSaveState().catch(e=>console.warn('Cloud save:',e)),700)}
 async function cloudSaveState(){
  if(!cloudReady||!currentUser)return;
- const owner=currentUser.id,rooms=state.rooms.slice(0,500),roomIds=[];
+ const owner=currentUser.id;
+ const {error:preferencesError}=await supabaseClient.from('user_preferences').upsert({
+  user_id:owner,
+  theme:state.theme==='dark'?'dark':'light',
+  selected_models:Array.isArray(state.selectedModels)?state.selectedModels:[],
+  team_roles:state.teamRoles&&typeof state.teamRoles==='object'?state.teamRoles:{},
+  team_instructions:String(state.teamInstructions||'').slice(0,2000),
+  updated_at:new Date().toISOString()
+ },{onConflict:'user_id'});
+ if(preferencesError)throw preferencesError;
+ const rooms=state.rooms.slice(0,500),roomIds=[];
  for(const room of rooms){
   roomIds.push(room.id);
   const {error:roomError}=await supabaseClient.from('conversations').upsert({id:room.id,owner_id:owner,title:String(room.title||'Новая комната').slice(0,100),mode:room.mode==='solo'?'chat':room.mode,selected_models:Array.isArray(state.selectedModels)?state.selectedModels:[]},{onConflict:'id'});
@@ -144,6 +154,14 @@ async function cloudSaveState(){
  const {error:cleanupError}=await cleanup;if(cleanupError)throw cleanupError;
 }
 async function loadCloudState(){
+ const {data:preferences,error:preferencesError}=await supabaseClient.from('user_preferences').select('*').eq('user_id',currentUser.id).maybeSingle();
+ if(preferencesError)throw preferencesError;
+ if(preferences){
+  state.theme=preferences.theme==='dark'?'dark':'light';
+  state.selectedModels=Array.isArray(preferences.selected_models)?preferences.selected_models:[];
+  state.teamRoles=preferences.team_roles&&typeof preferences.team_roles==='object'?preferences.team_roles:{};
+  state.teamInstructions=String(preferences.team_instructions||'').slice(0,2000);
+ }
  const {data:conversations,error:convError}=await supabaseClient.from('conversations').select('*').order('updated_at',{ascending:false});
  if(convError)throw convError;
  const ids=(conversations||[]).map(c=>c.id);let allMessages=[];
@@ -154,7 +172,7 @@ async function loadCloudState(){
  if(!state.rooms.length){const fresh=makeRoom();state.rooms=[fresh];state.activeId=fresh.id}
  if(!state.rooms.some(r=>r.id===state.activeId))state.activeId=state.rooms[0].id;
  state.rooms.forEach(r=>(r.messages||[]).forEach(m=>{if(!m.id)m.id=crypto.randomUUID()}));
- cloudReady=true;save();render();
+ cloudReady=true;setTheme();save();render();
 }
 function showAuthGate(message){cloudReady=false;$('#authGate').style.display='grid';if(message)$('#authStatus').textContent=message}
 function setSignedInUI(){$('#authGate').style.display='none';$('.profile-name').textContent='SOFT AI ROOM';$('#profileEmail').textContent=currentUser?.email||'Личный аккаунт'}
