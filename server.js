@@ -106,7 +106,7 @@ async function authenticatedSupabaseUser(req){
 }
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
-  if(req.method==='GET'&&url.pathname==='/login')return send(res,200,loginHtml(),'text/html; charset=utf-8');
+  if(req.method==='GET'&&url.pathname==='/login'){res.writeHead(302,{Location:'/','Cache-Control':'no-store'});return res.end()}
   if(req.method==='POST'&&url.pathname==='/api/login'){
     if(!process.env.ROOM_PASSWORD||!process.env.SESSION_SECRET)return send(res,503,{error:'Вход ещё не настроен. Добавь ROOM_PASSWORD в Variables Railway.'});
     const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'unknown').split(',')[0].trim();
@@ -118,12 +118,8 @@ const server=http.createServer(async(req,res)=>{
     return;
   }
   if(req.method==='POST'&&url.pathname==='/api/logout'){clearSession(res);return send(res,200,{ok:true})}
-  const authConfigured=Boolean(process.env.ROOM_PASSWORD&&process.env.SESSION_SECRET);
-  if(loadProviders().length&&!authConfigured)return send(res,503,{error:'AI API временно отключён: сначала настрой защиту входа.'});
-  if(authConfigured&&!validSession(req)){
-    if(url.pathname.startsWith('/api/'))return send(res,401,{error:'Нужно войти в SOFT AI ROOM.'});
-    res.writeHead(302,{Location:'/login','Cache-Control':'no-store'});return res.end();
-  }
+  // Public shell is served to everyone; account access is enforced by Supabase JWT
+  // on the AI API endpoints below. Do not redirect the app to the legacy shared-password form.
   if((req.method==='GET'&&url.pathname==='/api/models')||(req.method==='POST'&&url.pathname==='/api/chat')){
     const user=await authenticatedSupabaseUser(req);
     if(!user)return send(res,401,{error:'Нужно войти в личный аккаунт SOFT AI ROOM.'});
