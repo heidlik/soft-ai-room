@@ -225,7 +225,7 @@ $('#profileCancel').onclick=closeProfile;
 $('#profileModal').addEventListener('click',e=>{if(e.target===$('#profileModal'))closeProfile()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeProfile()});
 $('#profileSave').onclick=async()=>{
- const name=$('#profileNameInput').value.trim().replace(/\\s+/g,' ').slice(0,32);
+ const name=$('#profileNameInput').value.trim().replace(/\s+/g,' ').slice(0,32);
  if(!name){$('#profileStatus').textContent='Укажи имя длиной от 1 до 32 символов.';return}
  const button=$('#profileSave');button.disabled=true;$('#profileStatus').textContent='Сохраняем…';
  try{
