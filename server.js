@@ -11,8 +11,9 @@ function loadProviders() {
     const configured = Array.isArray(value) ? value.filter(p => p && p.id && p.baseUrl && p.apiKey && Array.isArray(p.models)) : [];
     if (configured.length) return configured;
   } catch {}
-  // Simple Groq setup: keep the secret on the server, never in the browser.
-  if (process.env.GROQ_API_KEY) return [{
+  // Built-in providers keep API keys server-side; never expose them to the browser.
+  const providers = [];
+  if (process.env.GROQ_API_KEY) providers.push({
     id: 'groq',
     name: 'Groq',
     baseUrl: 'https://api.groq.com/openai/v1',
@@ -22,8 +23,19 @@ function loadProviders() {
       { id: 'gpt-oss-120b', name: 'GPT OSS 120B', model: 'openai/gpt-oss-120b' },
       { id: 'qwen-3.8-27b', name: 'Qwen 3.8 27B', model: 'qwen/qwen3.8-27b' }
     ]
-  }];
-  return [];
+  });
+  // Cerebras exposes an OpenAI-compatible Chat Completions API.
+  // Its model catalog is curated here; update it against the public model list when needed.
+  if (process.env.CEREBRAS_API_KEY) providers.push({
+    id: 'cerebras',
+    name: 'Cerebras',
+    baseUrl: 'https://api.cerebras.ai/v1',
+    apiKey: process.env.CEREBRAS_API_KEY,
+    models: [
+      { id: 'cerebras-gpt-oss-120b', name: 'GPT OSS 120B', model: 'gpt-oss-120b' }
+    ]
+  });
+  return providers;
 }
 function modelCatalog() {
   return loadProviders().flatMap(p => p.models.filter(m => m && m.id && m.name && m.model).map(m => ({
