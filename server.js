@@ -92,6 +92,18 @@ function loginHtml(){
  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f7fb"><title>Вход — SOFT AI ROOM</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 75% 4%,#e9dffb,transparent 38%),radial-gradient(ellipse at 98% 75%,#c9eaff,transparent 32%),#f7f7fb;color:#20202b;font-family:Inter,"DM Sans",system-ui,sans-serif}.card{width:min(390px,100%);padding:30px;border:1px solid #e9e8f0;border-radius:22px;background:#ffffffed;box-shadow:0 20px 70px #33304418}.mark{width:42px;height:42px;border-radius:14px;background:#20202b;color:white;display:grid;place-items:center;font-weight:800;font-size:22px}.eyebrow{margin-top:22px;color:#858596;font-size:11px;letter-spacing:1.5px;font-weight:700}.title{font-size:27px;letter-spacing:-1px;margin:9px 0}.sub{color:#858596;font-size:13px;line-height:1.5;margin:0 0 22px}input{width:100%;padding:13px 14px;border:1px solid #e4e2ed;border-radius:12px;font:inherit;outline:none}input:focus{border-color:#9b8bf5}button{width:100%;margin-top:12px;padding:13px;border:0;border-radius:12px;background:linear-gradient(110deg,#dca6ce,#9dbff0);color:#fff;font:700 14px inherit;cursor:pointer}.error{min-height:20px;margin-top:12px;color:#b64c65;font-size:12px}</style></head><body><main class="card"><div class="mark">S</div><div class="eyebrow">SOFT STUDIO · PRIVATE ACCESS</div><h1 class="title">С возвращением.</h1><p class="sub">Введи общий пароль, чтобы открыть SOFT AI ROOM.</p><form id="form"><input id="password" type="password" autocomplete="current-password" placeholder="Общий пароль" required maxlength="200"><button type="submit">Войти в AI ROOM</button><div class="error" id="error" role="status"></div></form></main><script>document.getElementById('form').addEventListener('submit',async e=>{e.preventDefault();const b=e.currentTarget.querySelector('button'),err=document.getElementById('error');b.disabled=true;err.textContent='Проверяем пароль…';try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('password').value})});const d=await r.json();if(!r.ok)throw Error(d.error||'Не удалось войти');location.replace('/')}catch(x){err.textContent=x.message;document.getElementById('password').value='';document.getElementById('password').focus()}finally{b.disabled=false}});</script></body></html>`;
 }
 
+async function authenticatedSupabaseUser(req){
+  const match=String(req.headers.authorization||'').match(/^Bearer\\s+(.+)$/i);
+  if(!match||!process.env.SUPABASE_URL||!process.env.SUPABASE_PUBLISHABLE_KEY)return null;
+  try{
+    const response=await fetch(process.env.SUPABASE_URL.replace(/\\/+$/,'')+'/auth/v1/user',{
+      headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+match[1]},
+      signal:AbortSignal.timeout(8000)
+    });
+    if(!response.ok)return null;
+    const user=await response.json();return user&&user.id?user:null;
+  }catch{return null}
+}
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   if(req.method==='GET'&&url.pathname==='/login')return send(res,200,loginHtml(),'text/html; charset=utf-8');
@@ -111,6 +123,10 @@ const server=http.createServer(async(req,res)=>{
   if(authConfigured&&!validSession(req)){
     if(url.pathname.startsWith('/api/'))return send(res,401,{error:'Нужно войти в SOFT AI ROOM.'});
     res.writeHead(302,{Location:'/login','Cache-Control':'no-store'});return res.end();
+  }
+  if((req.method==='GET'&&url.pathname==='/api/models')||(req.method==='POST'&&url.pathname==='/api/chat')){
+    const user=await authenticatedSupabaseUser(req);
+    if(!user)return send(res,401,{error:'Нужно войти в личный аккаунт SOFT AI ROOM.'});
   }
   if(req.method==='GET'&&url.pathname==='/api/health') return send(res,200,{ok:true,configured:modelCatalog().length>0});
   if(req.method==='GET'&&url.pathname==='/api/models') {
