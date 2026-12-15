@@ -93,10 +93,10 @@ function loginHtml(){
 }
 
 async function authenticatedSupabaseUser(req){
-  const match=String(req.headers.authorization||'').match(/^Bearer\\s+(.+)$/i);
+  const match=String(req.headers.authorization||'').match(/^Bearer\s+(.+)$/i);
   if(!match||!process.env.SUPABASE_URL||!process.env.SUPABASE_PUBLISHABLE_KEY)return null;
   try{
-    const response=await fetch(process.env.SUPABASE_URL.replace(/\\/+$/,'')+'/auth/v1/user',{
+    const response=await fetch(process.env.SUPABASE_URL.replace(/\/+$/,'')+'/auth/v1/user',{
       headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+match[1]},
       signal:AbortSignal.timeout(8000)
     });
