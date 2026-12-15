@@ -256,7 +256,21 @@ $('#profileSave').onclick=async()=>{
  }catch(error){$('#profileStatus').textContent='Не удалось сохранить: '+(error.message||'ошибка аккаунта')}
  finally{button.disabled=false}
 };
-async function afterSignIn(user){currentUser=user;setSignedInUI();try{await loadCloudState();await loadCatalog()}catch(e){cloudReady=false;showAuthGate('Не удалось загрузить облачную историю: '+e.message)}}
+async function afterSignIn(user){
+ currentUser=user;setSignedInUI();
+ let historyError=null;
+ try{await loadCloudState()}catch(e){
+  cloudReady=false;historyError=e;
+  console.warn('Cloud history unavailable; continuing with local workspace:',e);
+  setTheme();render();
+ }
+ // Model discovery must not depend on cloud-history success.
+ await loadCatalog();
+ if(historyError){
+  const count=$('#modelCount');
+  count.textContent=(count.textContent||'Модели')+' · история временно не синхронизируется';
+ }
+}
 $('#authForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#signInBtn');b.disabled=true;$('#authStatus').textContent='Входим в аккаунт…';try{const {data,error}=await supabaseClient.auth.signInWithPassword({email:$('#authEmail').value.trim(),password:$('#authPassword').value});if(error)throw error;await afterSignIn(data.user)}catch(err){$('#authStatus').textContent=err.message||'Не удалось войти.'}finally{b.disabled=false}});
 $('#togglePassword').addEventListener('click',()=>{const input=$('#authPassword'),button=$('#togglePassword');const visible=input.type==='password';input.type=visible?'text':'password';button.textContent=visible?'Скрыть':'Показать';button.setAttribute('aria-label',visible?'Скрыть пароль':'Показать пароль');button.setAttribute('aria-pressed',String(visible))});
 $('#signUpBtn').onclick=async()=>{if(!$('#authForm').reportValidity())return;const b=$('#signUpBtn');b.disabled=true;$('#authStatus').textContent='Создаём аккаунт…';try{const {data,error}=await supabaseClient.auth.signUp({email:$('#authEmail').value.trim(),password:$('#authPassword').value,options:{emailRedirectTo:window.location.origin}});if(error)throw error;if(data.session&&data.user)await afterSignIn(data.user);else $('#authStatus').textContent='Аккаунт создан. Проверь почту и подтверди адрес, затем вернись сюда и войди.'}catch(err){$('#authStatus').textContent=err.message||'Не удалось создать аккаунт.'}finally{b.disabled=false}};
