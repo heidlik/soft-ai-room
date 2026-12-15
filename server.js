@@ -110,7 +110,8 @@ const server=http.createServer(async(req,res)=>{
         if(!Array.isArray(body.messages)||!body.messages.length||body.messages.length>20) return send(res,400,{error:'Некорректная история сообщений.'});
         const messages=body.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').map(m=>({role:m.role,content:m.content.slice(0,6000)}));
         if(!messages.length||messages[messages.length-1].role!=='user') return send(res,400,{error:'Последнее сообщение должно быть от пользователя.'});
-        const catalog=modelCatalog(),ids=Array.isArray(body.models)?[...new Set(body.models.map(String))].slice(0,2):[];
+        const MAX_SELECTED_MODELS=5;
+        const catalog=modelCatalog(),ids=Array.isArray(body.models)?[...new Set(body.models.map(String))].slice(0,MAX_SELECTED_MODELS):[];
         const selected=ids.map(id=>catalog.find(m=>m.id===id)).filter(Boolean);
         if(!selected.length)return send(res,400,{error:'Выбери хотя бы одну доступную модель.'});
         const mode=['solo','compare','team'].includes(body.mode)?body.mode:'solo';
