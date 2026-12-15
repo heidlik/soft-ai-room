@@ -36,6 +36,7 @@ function send(res, status, data, type='application/json; charset=utf-8') {
   res.end(type.startsWith('application/json') ? JSON.stringify(data) : data);
 }
 async function callModel(model, messages, system) {
+  const startedAt = Date.now();
   const provider = loadProviders().find(p => String(p.id) === model.providerId);
   if (!provider) throw new Error('Провайдер недоступен');
   const upstream = await fetch(String(provider.baseUrl).replace(/\/+$/, '') + '/chat/completions', {
@@ -48,7 +49,7 @@ async function callModel(model, messages, system) {
   if (!upstream.ok) throw new Error('Провайдер вернул ошибку '+upstream.status);
   const content=result.choices?.[0]?.message?.content;
   if(typeof content!=='string'||!content.trim()) throw new Error('Модель не вернула текстовый ответ');
-  return {content, actualModel:String(result.model || model.model)};
+  return {content, actualModel:String(result.model || model.model), latencyMs:Date.now()-startedAt};
 }
 
 async function searchWeb(query) {
@@ -154,7 +155,7 @@ const server=http.createServer(async(req,res)=>{
             try{
               const result=await callModel(model,shared,system+' Техническая идентификация: модель '+model.model+'; провайдер '+model.provider+'. Не называй себя другой моделью и не выдумывай сведения о своей версии.');
               const content=result.content;
-              replies.push({name:(finalMember?'Итог команды · ':'')+model.name+' · '+model.provider+' · '+(rolePrompts[role].split('.')[0]),provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,content});
+              replies.push({name:(finalMember?'Итог команды · ':'')+model.name+' · '+model.provider+' · '+(rolePrompts[role].split('.')[0]),provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content});
               shared=[...shared,{role:'assistant',content:'Ответ участника '+model.name+': '+content}];
             }catch(e){replies.push({name:model.name+' · ошибка',content:e.message,error:true});}
           }
@@ -162,7 +163,7 @@ const server=http.createServer(async(req,res)=>{
         }
         const results=await Promise.all(selected.map(async model=>{
           const identity='Ты работаешь внутри SOFT AI ROOM. Твоя настроенная модель: '+model.model+'. Провайдер: '+model.provider+'. Если спрашивают о твоей модели или провайдере, называй именно эти значения. Не утверждай, что ты GPT-4 или другая модель, если это не соответствует указанному идентификатору. Не выдумывай дату отсечения знаний. '+(webContext?'Для этого запроса тебе переданы результаты веб-поиска. Используй их, ссылайся на номера источников в квадратных скобках и не говори, что интернета нет. ':'Если веб-поиск не был включён, честно сообщай об ограничениях доступных инструментов.')+' '+webContext;
-          try{const result=await callModel(model,messages,identity);return {name:model.name+' · '+model.provider,provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,content:result.content}}
+          try{const result=await callModel(model,messages,identity);return {name:model.name+' · '+model.provider,provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content:result.content}}
           catch(e){return {name:model.name+' · ошибка',provider:model.provider,requestedModel:model.model,content:e.message,error:true}}
         }));
         return send(res,200,{mode,replies:results,sources});
