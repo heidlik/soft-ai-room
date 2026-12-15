@@ -88,6 +88,31 @@ html,body{height:100%;min-height:100%;overflow:hidden}
 .auth-actions button.primary{border:0;background:linear-gradient(110deg,#dca6ce,#9dbff0);color:#fff}
 .auth-status{min-height:38px;margin-top:12px;color:var(--muted);font-size:11px;line-height:1.5}
 #signOutBtn{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:7px 9px;font-size:10px;color:var(--muted)}
+.profile-open{width:100%;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;border-radius:12px}
+.profile-open:hover{background:var(--panel2)}
+.profile-open:focus-visible,.profile-modal button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.model-info-toggle{margin-top:9px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:10px;padding:5px 2px;cursor:pointer}
+.model-info-toggle:hover{color:var(--accent)}
+.model-info{display:none;margin-top:5px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:10px;color:var(--muted);line-height:1.55}
+.model-info.visible{display:grid;gap:9px}
+.model-info-item{padding-bottom:8px;border-bottom:1px solid var(--line)}
+.model-info-item:last-child{padding-bottom:0;border-bottom:0}
+.model-info-item strong{display:block;color:var(--text);font-size:11px;margin-bottom:2px}
+.model-status{display:inline-flex;align-items:center;gap:5px;color:#568d70}
+.model-status:before{content:"";width:6px;height:6px;border-radius:50%;background:#65b887}
+.profile-modal{display:none;position:fixed;inset:0;z-index:1100;place-items:center;padding:18px;background:#15152566;backdrop-filter:blur(8px)}
+.profile-modal.visible{display:grid}
+.profile-card{width:min(420px,100%);padding:24px;border:1px solid var(--line);border-radius:20px;background:var(--panel);box-shadow:0 24px 80px #0003}
+.profile-card h2{margin:0 0 6px;font-size:22px;letter-spacing:-.7px}
+.profile-card p{margin:0 0 18px;color:var(--muted);font-size:12px;line-height:1.5}
+.profile-card label{display:block;margin:12px 0 5px;color:var(--muted);font-size:11px;font-weight:700}
+.profile-card input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:inherit;font-size:13px;outline:none}
+.profile-card input:focus{border-color:var(--accent)}
+.profile-card input[readonly]{opacity:.7}
+.profile-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.profile-modal-actions button{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:10px 13px;font-size:11px;font-weight:700}
+.profile-modal-actions .primary{border:0;background:linear-gradient(110deg,#dca6ce,#9dbff0);color:#fff}
+.profile-status{min-height:18px;margin-top:10px;color:var(--muted);font-size:11px}
 
 </style>
 </head>
@@ -106,12 +131,13 @@ html,body{height:100%;min-height:100%;overflow:hidden}
 <button class="new-chat" id="newChat"><span class="plus">＋</span> Новая комната</button>
 <div class="side-label">РАБОЧЕЕ ПРОСТРАНСТВО</div><input class="room-search" id="roomSearch" type="search" placeholder="Поиск по комнатам…" aria-label="Поиск по комнатам"><div class="room-list" id="roomList"></div>
 <div class="side-label">ПЛАТФОРМА</div><button class="side-link" id="plansBtn">✧ Подписка и возможности</button><div class="data-tools"><button id="exportBtn">↓ Скачать резервную копию</button><button id="importBtn">↑ Импортировать историю</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
-<div class="side-bottom"><div class="profile"><div class="avatar">S</div><div><div class="profile-name">Гостевой режим</div><div class="profile-note" id="profileEmail">Личный аккаунт</div></div></div></div></aside>
+<div class="side-bottom"><button class="profile profile-open" id="profileBtn" type="button" aria-label="Открыть профиль"><div class="avatar" id="profileAvatar">S</div><div><div class="profile-name">Гостевой режим</div><div class="profile-note" id="profileEmail">Личный аккаунт</div></div></button></div></aside>
 <main class="main"><header class="topbar"><button class="icon-btn mobile-menu" id="menuBtn" aria-label="Открыть меню">☰</button><div class="crumb">Комнаты / <b id="roomTitle">Новая комната</b></div><div class="top-actions"><span class="theme-label" id="themeLabel">Светлая тема</span><button class="icon-btn" id="themeBtn" title="Сменить тему">☾</button><button id="signOutBtn" type="button">Выйти</button></div></header>
 <section class="workspace" id="workspace"><div class="welcome" id="welcome"><div class="eyebrow"><span class="dot"></span> Одно пространство — несколько AI</div><h1>Думай шире.<br><span class="gradient-text">Создавай вместе с AI.</span></h1><p>Выбирай модели, собирай команду и решай задачи вместе.</p></div>
 <div class="mode-wrap" aria-label="Режим работы"><button class="mode active" data-mode="solo">Общий чат<small>Один выбранный ИИ</small></button><button class="mode" data-mode="compare">Сравнение<small>Ответы рядом</small></button><button class="mode" data-mode="team">AI Team<small>Работа по цепочке</small></button></div>
-<div class="model-area"><div class="model-head"><strong>ТВОЯ AI-КОМАНДА</strong><span id="modelCount">Загрузка каталога…</span></div><div class="models" id="models"><div class="model-empty">Загружаем доступные модели…</div></div></div>
-<div class="team-panel" id="teamPanel"><div class="team-panel-head"><strong>НАСТРОЙКА AI TEAM</strong><span>Назначь роль каждой модели</span></div><textarea class="team-note" id="teamInstructions" rows="2" placeholder="Дополнительные инструкции команде (необязательно)…"></textarea><div class="team-roles" id="teamRoles"></div><div class="team-tip">Модели работают по очереди. Каждая следующая получает предыдущие ответы. Последняя модель дополнительно сформирует общий итог.</div></div><div class="messages" id="messages"></div><div class="composer"><textarea id="prompt" rows="2" placeholder="Напиши задачу: вопрос, код, сайт, идея или документ…" aria-label="Сообщение"></textarea><div class="composer-foot"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span class="composer-hint" id="modeHint">Выбери одну или несколько моделей</span><label class="web-search-control" title="Поиск актуальной информации в интернете"><input type="checkbox" id="webSearchToggle"><span>Поиск в интернете</span></label></div><button class="send-btn" id="sendBtn" aria-label="Отправить">↑</button></div></div><div class="footer-note">SOFT AI ROOM · One room. Multiple minds. Better results.</div></section></main></div>
+<div class="model-area"><div class="model-head"><strong>ТВОЯ AI-КОМАНДА</strong><span id="modelCount">Загрузка каталога…</span></div><div class="models" id="models"><div class="model-empty">Загружаем доступные модели…</div></div><button class="model-info-toggle" id="modelInfoToggle" type="button" aria-expanded="false">ⓘ Информация о моделях и статусе</button><div class="model-info" id="modelInfo" aria-live="polite"></div></div>
+<div class="team-panel" id="teamPanel"><div class="team-panel-head"><strong>НАСТРОЙКА AI TEAM</strong><span>Назначь роль каждой модели</span></div><textarea class="team-note" id="teamInstructions" rows="2" placeholder="Дополнительные инструкции команде (необязательно)…"></textarea><div class="team-roles" id="teamRoles"></div><div class="team-tip">Выбери до двух моделей и назначь им роли. Они работают по очереди: вторая учитывает ответ первой, а последняя формирует общий итог команды.</div></div><div class="messages" id="messages"></div><div class="composer"><textarea id="prompt" rows="2" placeholder="Напиши задачу: вопрос, код, сайт, идея или документ…" aria-label="Сообщение"></textarea><div class="composer-foot"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span class="composer-hint" id="modeHint">Выбери одну или несколько моделей</span><label class="web-search-control" title="Поиск актуальной информации в интернете"><input type="checkbox" id="webSearchToggle"><span>Поиск в интернете</span></label></div><button class="send-btn" id="sendBtn" aria-label="Отправить">↑</button></div></div><div class="footer-note">SOFT AI ROOM · One room. Multiple minds. Better results.</div></section></main></div>
+<div class="profile-modal" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle"><div class="profile-card"><h2 id="profileModalTitle">Профиль</h2><p>Настройки личного аккаунта SOFT AI ROOM.</p><label for="profileNameInput">Отображаемое имя</label><input id="profileNameInput" type="text" maxlength="32" autocomplete="nickname" placeholder="Как тебя показывать в приложении"><label for="profileEmailInput">Электронная почта</label><input id="profileEmailInput" type="email" readonly><div class="profile-status" id="profileStatus" role="status"></div><div class="profile-modal-actions"><button id="profileCancel" type="button">Закрыть</button><button class="primary" id="profileSave" type="button">Сохранить имя</button></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script><script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STORAGE='soft-ai-room-v2';
@@ -179,7 +205,39 @@ async function loadCloudState(){
  cloudReady=true;setTheme();save();render();
 }
 function showAuthGate(message){cloudReady=false;$('#authGate').style.display='grid';if(message)$('#authStatus').textContent=message}
-function setSignedInUI(){$('#authGate').style.display='none';$('.profile-name').textContent='SOFT AI ROOM';$('#profileEmail').textContent=currentUser?.email||'Личный аккаунт'}
+function displayName(){return String(currentUser?.user_metadata?.display_name||currentUser?.email?.split('@')[0]||'Пользователь').trim().slice(0,32)}
+function setSignedInUI(){
+ $('#authGate').style.display='none';
+ $('.profile-name').textContent=displayName();
+ $('#profileEmail').textContent=currentUser?.email||'Личный аккаунт';
+ $('#profileAvatar').textContent=(displayName().charAt(0)||'S').toLocaleUpperCase('ru');
+}
+function openProfile(){
+ $('#profileNameInput').value=String(currentUser?.user_metadata?.display_name||'').slice(0,32);
+ $('#profileEmailInput').value=currentUser?.email||'';
+ $('#profileStatus').textContent='';
+ $('#profileModal').classList.add('visible');
+ $('#profileNameInput').focus();
+}
+function closeProfile(){$('#profileModal').classList.remove('visible')}
+$('#profileBtn').onclick=openProfile;
+$('#profileCancel').onclick=closeProfile;
+$('#profileModal').addEventListener('click',e=>{if(e.target===$('#profileModal'))closeProfile()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeProfile()});
+$('#profileSave').onclick=async()=>{
+ const name=$('#profileNameInput').value.trim().replace(/\\s+/g,' ').slice(0,32);
+ if(!name){$('#profileStatus').textContent='Укажи имя длиной от 1 до 32 символов.';return}
+ const button=$('#profileSave');button.disabled=true;$('#profileStatus').textContent='Сохраняем…';
+ try{
+  const {data,error}=await supabaseClient.auth.updateUser({data:{display_name:name}});
+  if(error)throw error;
+  currentUser=data.user||currentUser;
+  setSignedInUI();
+  $('#profileStatus').textContent='Имя сохранено.';
+  setTimeout(closeProfile,650);
+ }catch(error){$('#profileStatus').textContent='Не удалось сохранить: '+(error.message||'ошибка аккаунта')}
+ finally{button.disabled=false}
+};
 async function afterSignIn(user){currentUser=user;setSignedInUI();try{await loadCloudState();await loadCatalog()}catch(e){cloudReady=false;showAuthGate('Не удалось загрузить облачную историю: '+e.message)}}
 $('#authForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#signInBtn');b.disabled=true;$('#authStatus').textContent='Входим в аккаунт…';try{const {data,error}=await supabaseClient.auth.signInWithPassword({email:$('#authEmail').value.trim(),password:$('#authPassword').value});if(error)throw error;await afterSignIn(data.user)}catch(err){$('#authStatus').textContent=err.message||'Не удалось войти.'}finally{b.disabled=false}});
 $('#togglePassword').addEventListener('click',()=>{const input=$('#authPassword'),button=$('#togglePassword');const visible=input.type==='password';input.type=visible?'text':'password';button.textContent=visible?'Скрыть':'Показать';button.setAttribute('aria-label',visible?'Скрыть пароль':'Показать пароль');button.setAttribute('aria-pressed',String(visible))});
@@ -229,9 +287,26 @@ function updateHint(){
  $('#modeHint').textContent=state.mode==='team'?'Настрой роли команды и отправь общую задачу':state.mode==='compare'?'Каждая выбранная модель ответит независимо':'Выбери одну модель для обычного диалога';
  renderTeamControls();
 }
+function renderModelInfo(){
+ const box=$('#modelInfo');box.innerHTML='';
+ if(!catalog.length){box.textContent='Каталог моделей пока недоступен. Проверь подключение сервера и войди в аккаунт.';return}
+ catalog.forEach(m=>{
+  const item=document.createElement('div');item.className='model-info-item';
+  const name=document.createElement('strong');name.textContent=m.name+' · '+m.provider;
+  const status=document.createElement('div');status.className='model-status';status.textContent='Конфигурация найдена на сервере';
+  const id=document.createElement('div');id.textContent='ID модели: '+(m.modelId||'не указан');
+  const note=document.createElement('div');note.textContent='Доступность провайдера проверяется во время запроса.';
+  item.append(name,status,id,note);box.append(item);
+ });
+}
+$('#modelInfoToggle').onclick=()=>{
+ const panel=$('#modelInfo'),open=!panel.classList.contains('visible');
+ panel.classList.toggle('visible',open);
+ $('#modelInfoToggle').setAttribute('aria-expanded',String(open));
+};
 function renderCatalog(){const box=$('#models');box.innerHTML='';if(!catalog.length){box.innerHTML='<div class="model-empty"><b>ИИ пока не подключён.</b><br>Сейчас сайт открыт без рабочего AI-сервера или сервер ещё не настроен. Для бесплатного старта можно подключить маршрутизатор бесплатных моделей OpenRouter — он сам выбирает доступную бесплатную модель. Нужен серверный API-ключ, который нельзя публиковать в GitHub или вставлять в это окно. Настройку аккаунта и ключа должен выполнить взрослый.<br><a href="https://openrouter.ai/openrouter/free" target="_blank" rel="noopener noreferrer">Как работает бесплатная модельная маршрутизация ↗</a> · <a href="https://github.com/heidlik/soft-ai-room/blob/main/SETUP.md" target="_blank" rel="noopener noreferrer">Инструкция проекта ↗</a></div>';$('#modelCount').textContent='ИИ не подключён';$('#modeHint').textContent='Сначала подключается сервер и бесплатная модель';$('#sendBtn').disabled=true;return}
 catalog.forEach(m=>{const label=document.createElement('label');label.className='model-chip'+(state.selectedModels.includes(m.id)?' selected':'');const cb=document.createElement('input');cb.type='checkbox';cb.checked=state.selectedModels.includes(m.id);cb.onchange=()=>{if(cb.checked){if(!state.selectedModels.includes(m.id))state.selectedModels.push(m.id)}else state.selectedModels=state.selectedModels.filter(x=>x!==m.id);if(state.mode==='solo'&&state.selectedModels.length>1)state.selectedModels=state.selectedModels.slice(-1);save();renderCatalog()};label.append(cb,document.createTextNode(m.name+' · '+m.provider+' · '+(m.modelId||'идентификатор не указан')));box.append(label)});
-$('#modelCount').textContent=state.selectedModels.length+' выбрано · '+catalog.length+' доступно';$('#sendBtn').disabled=state.selectedModels.length===0;renderTeamControls()}
+$('#modelCount').textContent=state.selectedModels.length+' выбрано · '+catalog.length+' доступно';$('#sendBtn').disabled=state.selectedModels.length===0;renderTeamControls();renderModelInfo()}
 async function loadCatalog(){try{const {data:sd}=await supabaseClient.auth.getSession();const token=sd.session?.access_token;if(!token)throw Error('Сначала войди в аккаунт.');const res=await fetch('/api/models',{headers:{Authorization:'Bearer '+token}});const data=await res.json();if(!res.ok)throw Error(data.error||'Ошибка каталога');catalog=data.models||[];if(!state.selectedModels.length&&catalog.length)state.selectedModels=[catalog[0].id];state.selectedModels=state.selectedModels.filter(id=>catalog.some(m=>m.id===id));save();renderCatalog()}catch(e){catalog=[];renderCatalog();$('#modelCount').textContent='Сервер не подключён'}}
 $$('.mode').forEach(b=>b.onclick=()=>{state.mode=b.dataset.mode;if(state.mode==='solo'&&state.selectedModels.length>1)state.selectedModels=state.selectedModels.slice(0,1);active().mode=state.mode;save();$$('.mode').forEach(x=>x.classList.toggle('active',x===b));renderCatalog();updateHint()});
 function newRoom(){const r=makeRoom();state.rooms.unshift(r);state.activeId=r.id;save();render();$('#sidebar').classList.remove('open')}
@@ -242,7 +317,7 @@ $('#exportBtn').onclick=()=>{try{const backup={format:'soft-ai-room-backup',vers
 $('#importBtn').onclick=()=>$('#importFile').click();
 $('#importFile').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>5*1024*1024){alert('Файл слишком большой. Максимум — 5 МБ.');return}try{const data=JSON.parse(await file.text());const incoming=data?.format==='soft-ai-room-backup'?data.state:data;if(!incoming||!Array.isArray(incoming.rooms)||incoming.rooms.length>500)throw Error('Файл не похож на резервную копию SOFT AI ROOM.');const clean=incoming.rooms.filter(r=>r&&typeof r.id==='string'&&Array.isArray(r.messages)).map(r=>({id:crypto.randomUUID(),title:String(r.title||'Импортированная комната').slice(0,100),mode:['solo','compare','team'].includes(r.mode)?r.mode:'solo',pinned:!!r.pinned,messages:r.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').slice(-500).map(m=>({role:m.role,name:String(m.name||'').slice(0,120),content:m.content.slice(0,20000),error:!!m.error,sources:Array.isArray(m.sources)?m.sources.filter(s=>s&&typeof s.url==='string'&&/^https?:\/\//i.test(s.url)).slice(0,5).map(s=>({title:String(s.title||s.url).slice(0,250),url:s.url.slice(0,2000)})):[]}))}));if(!clean.length)throw Error('В резервной копии нет комнат.');const known=new Set(state.rooms.map(r=>r.id));const fresh=clean.map(r=>known.has(r.id)?{...r,id:crypto.randomUUID(),title:r.title+' · импорт'}:r);const merged=[...fresh,...state.rooms].slice(0,500);const next={...state,rooms:merged,activeId:fresh[0].id};const previous=localStorage.getItem(STORAGE);try{localStorage.setItem(STORAGE,JSON.stringify(next))}catch(err){if(previous===null)localStorage.removeItem(STORAGE);else localStorage.setItem(STORAGE,previous);throw Error('Недостаточно места в памяти браузера.')}state=next;render();$('#sidebar').classList.remove('open');alert('Импортировано комнат: '+fresh.length)}catch(err){alert('Не удалось импортировать файл: '+err.message)}};
 async function send(){const value=$('#prompt').value.trim();if(!value)return;if(!state.selectedModels.length){alert('ИИ ещё не подключён. Открой инструкцию проекта в блоке «Твоя AI-команда».');return}const r=active();r.messages.push({role:'user',content:value});if(r.messages.length===1)r.title=value.slice(0,34)+(value.length>34?'…':'');$('#prompt').value='';render();const placeholder={role:'assistant',name:'SOFT AI ROOM · выполняю запрос',content:'Запрос отправлен выбранным моделям…'};r.messages.push(placeholder);renderMessages();save();$('#sendBtn').disabled=true;
-try{const history=r.messages.filter(m=>m.role==='user'||m.role==='assistant').slice(0,-1).map(m=>({role:m.role,content:m.content}));const {data:sd}=await supabaseClient.auth.getSession();const token=sd.session?.access_token;if(!token)throw Error('Сессия аккаунта истекла. Войди снова.');const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({messages:history,mode:r.mode,models:state.selectedModels,teamRoles:state.teamRoles,teamInstructions:state.teamInstructions,webSearch:$('#webSearchToggle').checked})});const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.error||'Ошибка сервера '+res.status);r.messages.pop();(data.replies||[]).forEach((item,index)=>r.messages.push({role:'assistant',name:item.name+(item.actualModel?' · '+item.actualModel:''),content:item.content,error:!!item.error,sources:index===0?(data.sources||[]):[]}));if(data.summary)r.messages.push({role:'assistant',name:'SOFT AI ROOM · итог команды',content:data.summary});if(!data.replies?.length&&!data.summary)r.messages.push({role:'assistant',name:'SOFT AI ROOM',content:'Сервер не вернул ответ.'});save();renderMessages()
+try{const history=r.messages.filter(m=>m.role==='user'||m.role==='assistant').slice(0,-1).map(m=>({role:m.role,content:m.content}));const {data:sd}=await supabaseClient.auth.getSession();const token=sd.session?.access_token;if(!token)throw Error('Сессия аккаунта истекла. Войди снова.');const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({messages:history,mode:r.mode,models:state.selectedModels,teamRoles:state.teamRoles,teamInstructions:state.teamInstructions,webSearch:$('#webSearchToggle').checked})});const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.error||'Ошибка сервера '+res.status);r.messages.pop();(data.replies||[]).forEach((item,index)=>r.messages.push({role:'assistant',name:item.name+(item.actualModel?' · '+item.actualModel:'')+(Number.isFinite(item.latencyMs)?' · '+(item.latencyMs/1000).toFixed(1)+' с':''),content:item.content,error:!!item.error,sources:index===0?(data.sources||[]):[]}));if(data.summary)r.messages.push({role:'assistant',name:'SOFT AI ROOM · итог команды',content:data.summary});if(!data.replies?.length&&!data.summary)r.messages.push({role:'assistant',name:'SOFT AI ROOM',content:'Сервер не вернул ответ.'});save();renderMessages()
 }catch(e){placeholder.name='SOFT AI ROOM · ошибка';placeholder.content=e.message;placeholder.error=true;save();renderMessages()}finally{$('#sendBtn').disabled=false}}
 $('#sendBtn').onclick=send;$('#prompt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
 render();bootAuth();
