@@ -38,25 +38,16 @@
 .team-tip{font-size:10px;color:var(--muted);margin-top:8px;line-height:1.5}
 .messages{width:min(780px,100%);display:flex;flex-direction:column;gap:12px;margin:0 auto 18px}.message{padding:14px 16px;border:1px solid var(--line);border-radius:15px;background:var(--panel);font-size:13px;line-height:1.65;box-shadow:var(--shadow);white-space:pre-wrap;overflow-wrap:anywhere}.message.user{align-self:flex-end;max-width:88%;background:linear-gradient(110deg,#f8eaf3,#edf5ff)}.message-tools{display:flex;justify-content:flex-end;margin-top:8px}.copy-btn{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:5px 9px;font-size:10px;color:var(--muted)}.copy-btn:hover{border-color:var(--accent);color:var(--text)}.message .who{font-size:10px;color:var(--muted);font-weight:700;margin-bottom:5px;letter-spacing:.5px}.message.error{border-color:#e8a4a4}.footer-note{font-size:10px;color:var(--muted);text-align:center;margin-top:13px}.mobile-menu{display:none}
 body.dark{color-scheme:dark;--bg:#10111b;--panel:#191b2a;--panel2:#222438;--text:#f1f0fa;--muted:#999bb4;--line:#2c2e43;--accent:#9a8cff;--shadow:0 12px 40px #00000025;background:var(--bg)}body.dark .app{background:radial-gradient(ellipse at 75% 4%,#553c9850,transparent 33%),radial-gradient(ellipse at 95% 78%,#244b9250,transparent 30%),var(--bg)}body.dark .brand-mark{background:#f0efff;color:#171827}body.dark .mode.active{background:linear-gradient(100deg,#35284e,#202f50);color:#f3edff}body.dark .model-chip.selected{background:linear-gradient(100deg,#30223f,#1d304b);border-color:#6557a0}body.dark .message.user{background:linear-gradient(110deg,#30243f,#1c2c48)}body.dark .composer:before{background:linear-gradient(110deg,#7650a8,#315f9c,#5145a1)}
-@media(max-width:760px){.app{grid-template-columns:1fr}.sidebar{position:fixed;left:0;top:0;bottom:0;width:270px;transform:translateX(-105%);transition:.25s;box-shadow:var(--shadow);overflow-y:auto}.sidebar.open{transform:translateX(0)}.topbar{height:59px;padding:0 15px}.mobile-menu{display:grid}.theme-label{display:none}.workspace{padding:25px 15px 18px}.welcome{margin-top:auto}.welcome h1{letter-spacing:-1.2px}.mode-wrap{margin-bottom:13px}.mode{font-size:11px}.mode small{font-size:9px}.model-chip{padding:7px 10px}.composer{border-radius:17px}.footer-note{line-height:1.5}.crumb{margin-right:auto;margin-left:10px}}
+@media(max-width:760px){.app{grid-template-columns:1fr;height:100dvh}.sidebar{position:fixed;left:0;top:0;bottom:0;width:270px;height:100dvh;transform:translateX(-105%);transition:.25s;box-shadow:var(--shadow);overflow-y:auto}.sidebar.open{transform:translateX(0)}.main{height:100dvh;min-height:0}.topbar{height:59px;flex-shrink:0;padding:0 15px}.mobile-menu{display:grid}.theme-label{display:none}.workspace{padding:25px 15px 18px}.welcome{margin-top:auto}.welcome h1{letter-spacing:-1.2px}.mode-wrap{margin-bottom:13px}.mode{font-size:11px}.mode small{font-size:9px}.model-chip{padding:7px 10px}.composer{border-radius:17px}.footer-note{line-height:1.5}.crumb{margin-right:auto;margin-left:10px}}
 
-/* v1.4 scroll fix: page and sidebar scroll independently */
-html{min-height:100%;overflow-x:hidden;overflow-y:auto}
-body{min-height:100vh;height:auto;overflow-x:hidden;overflow-y:auto}
-.app{height:auto;min-height:100vh;align-items:stretch}
-.sidebar{position:sticky;top:0;height:100vh;min-height:0;align-self:start;overflow-y:auto;overscroll-behavior-y:contain}
+/* Independent workspace scrolling: sidebar stays fixed while only chat content scrolls */
+html,body{height:100%;min-height:100%;overflow:hidden}
+.app{height:100vh;min-height:0;align-items:stretch}
+.sidebar{position:relative;top:auto;height:100vh;min-height:0;align-self:stretch;overflow-y:auto;overscroll-behavior-y:contain}
 .sidebar>*{flex-shrink:0}
-.room-list{flex:1 1 auto;min-height:90px;max-height:none;overflow-y:auto;overscroll-behavior-y:contain}
-.main{min-height:100vh;min-width:0}
-.workspace{min-height:calc(100vh - 67px);height:auto;flex:0 0 auto;overflow:visible}
-@media(max-width:760px){
- .app{display:block;min-height:100vh}
- .sidebar{position:fixed;top:0;bottom:0;height:100dvh;max-height:100dvh;overflow-y:auto;overscroll-behavior-y:contain}
- .main{min-height:100vh}
- .workspace{min-height:calc(100vh - 59px);overflow:visible;padding-bottom:30px}
- .room-list{flex:0 0 auto;max-height:34vh;min-height:70px}
-}
-
+.room-list{flex:1 1 auto;min-height:70px;max-height:34vh;overflow-y:auto;overscroll-behavior-y:contain}
+.main{height:100vh;min-height:0;min-width:0;overflow:hidden}
+.workspace{height:auto;min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior-y:contain}
 
 /* ChatGPT-like response typography and Markdown */
 .message{white-space:normal;max-width:100%;font-size:14px;line-height:1.75}
