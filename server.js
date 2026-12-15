@@ -140,35 +140,57 @@ const server=http.createServer(async(req,res)=>{
           const teamLead=typeof body.teamLead==='string'?body.teamLead:'';
           const projectContext=body.projectContext&&typeof body.projectContext==='object'?body.projectContext:null;
           const teamInstructions=typeof body.teamInstructions==='string'?body.teamInstructions.slice(0,2000):'';
+          const projectBrief=projectContext?[
+            'Контекст проекта «'+String(projectContext.name||'').slice(0,80)+'».',
+            'Описание: '+String(projectContext.description||'').slice(0,500),
+            'Общие инструкции: '+String(projectContext.instructions||'').slice(0,4000),
+            'Материалы проекта: '+String(projectContext.materials||'').slice(0,12000)
+          ].join(' '):'';
           let shared=[...messages];
           const ordered=teamLead&&selected.some(m=>m.id===teamLead)?[...selected.filter(m=>m.id===teamLead),...selected.filter(m=>m.id!==teamLead)]:selected;
           for(let i=0;i<ordered.length;i++){
             const model=ordered[i];
             const role=Object.hasOwn(rolePrompts,roles[model.id])?roles[model.id]:'general';
-            const finalMember=i===selected.length-1;
+            const isLead=teamLead&&model.id===teamLead;
             const system=[
               'Ты участник команды SOFT AI ROOM.',
-              projectContext?'Контекст проекта «'+String(projectContext.name||'').slice(0,80)+'»: '+String(projectContext.description||'').slice(0,500)+' '+String(projectContext.instructions||'').slice(0,4000):'',
-              teamLead&&model.id===teamLead?'ТЫ — ГЛАВНЫЙ ИИ / РУКОВОДИТЕЛЬ КОМАНДЫ. Сначала составь план, распредели работу между участниками, задай критерии проверки и передай конкретные задачи следующим моделям. Не выполняй всю работу единолично.':'',
+              projectBrief,
+              isLead?'ТЫ — ГЛАВНЫЙ ИИ И РУКОВОДИТЕЛЬ. Сначала разберись с задачей, составь короткий план, распредели конкретные направления между участниками и укажи, что нужно проверить. Не выдавай финальный ответ на этом этапе.':'Следуй плану главного ИИ, развивай свою часть задачи и при необходимости аргументированно возражай другим участникам.',
               'Твоя роль: '+role+'. '+rolePrompts[role],
               teamInstructions?'Дополнительные пожелания пользователя: '+teamInstructions:'',
-              'Учитывай предыдущие ответы участников, не повторяй их без необходимости, исправляй явные ошибки и отмечай сомнения.',
-              finalMember?'Ты последний участник команды: кроме своей роли, подготовь цельный, практичный итог, объединив лучшие идеи предыдущих участников.':'Пока не пиши общий финальный ответ, сосредоточься на своей роли.',
+              'Учитывай материалы проекта и предыдущие ответы. Не повторяй их без необходимости, отмечай сомнения и не выдумывай факты.',
+              'Сейчас подготовь вклад своей роли, а не общий финальный ответ.',
               'Не утверждай, что запускал код, открывал сайты или проверял результат, если этого фактически не делал.',
               webContext
             ].filter(Boolean).join(' ');
             try{
               const result=await callModel(model,shared,system+' Техническая идентификация: модель '+model.model+'; провайдер '+model.provider+'. Не называй себя другой моделью и не выдумывай сведения о своей версии.');
               const content=result.content;
-              replies.push({name:(finalMember?'Итог команды · ':'')+model.name+' · '+model.provider+' · '+(rolePrompts[role].split('.')[0]),provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content});
+              replies.push({name:(isLead?'План · ':'Участник · ')+model.name+' · '+model.provider+' · '+rolePrompts[role].split('.')[0],provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content});
               shared=[...shared,{role:'assistant',content:'Ответ участника '+model.name+': '+content}];
             }catch(e){replies.push({name:model.name+' · ошибка',content:e.message,error:true});}
+          }
+          const leadModel=ordered.find(m=>m.id===teamLead)||ordered[0];
+          if(leadModel){
+            const finalSystem=[
+              'Ты — главный ИИ и руководитель SOFT AI ROOM.',
+              projectBrief,
+              'Команда уже изучила задачу и представила свои ответы. Теперь проверь их: найди противоречия, убери повторы, исправь слабые места и объедини лучшие идеи.',
+              'Подготовь один ясный, законченный и практически применимый итог для пользователя. Не пересказывай ход обсуждения без необходимости. Если участники ошиблись или чего-то не знают, честно обозначь это.',
+              teamInstructions?'Дополнительные пожелания пользователя: '+teamInstructions:'',
+              'Не утверждай, что запускал код, открывал сайты или проверял результат, если этого фактически не делал.',
+              webContext
+            ].filter(Boolean).join(' ');
+            try{
+              const result=await callModel(leadModel,shared,finalSystem+' Ты работаешь на модели '+leadModel.model+'; провайдер '+leadModel.provider+'. Не называй себя другой моделью.');
+              replies.push({name:'Итог команды · '+leadModel.name+' · '+leadModel.provider,provider:leadModel.provider,requestedModel:leadModel.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content:result.content});
+            }catch(e){replies.push({name:'Итог команды · ошибка',content:'Не удалось собрать общий итог: '+e.message,error:true});}
           }
           return send(res,200,{mode,replies,sources});
         }
         const results=await Promise.all(selected.map(async model=>{
           const projectContext=body.projectContext&&typeof body.projectContext==='object'?body.projectContext:null;
-          const identity=(projectContext?'Контекст проекта «'+String(projectContext.name||'').slice(0,80)+'»: '+String(projectContext.description||'').slice(0,500)+' '+String(projectContext.instructions||'').slice(0,4000)+' ':'')+'Ты работаешь внутри SOFT AI ROOM. Твоя настроенная модель: '+model.model+'. Провайдер: '+model.provider+'. Если спрашивают о твоей модели или провайдере, называй именно эти значения. Не утверждай, что ты GPT-4 или другая модель, если это не соответствует указанному идентификатору. Не выдумывай дату отсечения знаний. '+(webContext?'Для этого запроса тебе переданы результаты веб-поиска. Используй их, ссылайся на номера источников в квадратных скобках и не говори, что интернета нет. ':'Если веб-поиск не был включён, честно сообщай об ограничениях доступных инструментов.')+' '+webContext;
+          const identity=(projectContext?'Контекст проекта «'+String(projectContext.name||'').slice(0,80)+'»: '+String(projectContext.description||'').slice(0,500)+' '+String(projectContext.instructions||'').slice(0,4000)+' Материалы проекта: '+String(projectContext.materials||'').slice(0,12000)+' ':'')+'Ты работаешь внутри SOFT AI ROOM. Твоя настроенная модель: '+model.model+'. Провайдер: '+model.provider+'. Если спрашивают о твоей модели или провайдере, называй именно эти значения. Не утверждай, что ты GPT-4 или другая модель, если это не соответствует указанному идентификатору. Не выдумывай дату отсечения знаний. '+(webContext?'Для этого запроса тебе переданы результаты веб-поиска. Используй их, ссылайся на номера источников в квадратных скобках и не говори, что интернета нет. ':'Если веб-поиск не был включён, честно сообщай об ограничениях доступных инструментов.')+' '+webContext;
           try{const result=await callModel(model,messages,identity);return {name:model.name+' · '+model.provider,provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content:result.content}}
           catch(e){return {name:model.name+' · ошибка',provider:model.provider,requestedModel:model.model,content:e.message,error:true}}
         }));
