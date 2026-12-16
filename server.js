@@ -1,4 +1,4 @@
-// SOFT AI ROOM v1.2 — multi-provider, multi-model server proxy.
+// SOFT AI ROOM v1.3 — multi-provider, multi-model server proxy.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -33,6 +33,20 @@ function loadProviders() {
     apiKey: process.env.CEREBRAS_API_KEY,
     models: [
       { id: 'cerebras-gpt-oss-120b', name: 'GPT OSS 120B', model: 'gpt-oss-120b' }
+    ]
+  });
+  // Cloudflare Workers AI uses an OpenAI-compatible Chat Completions endpoint.
+  // Both credentials are read only from Railway environment variables.
+  if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID) providers.push({
+    id: 'cloudflare',
+    name: 'Cloudflare Workers AI',
+    baseUrl: 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID) + '/ai/v1',
+    apiKey: process.env.CLOUDFLARE_API_TOKEN,
+    models: [
+      { id: 'cf-llama-3.1-8b', name: 'Llama 3.1 8B', model: '@cf/meta/llama-3.1-8b-instruct' },
+      { id: 'cf-gpt-oss-20b', name: 'GPT OSS 20B', model: '@cf/openai/gpt-oss-20b' },
+      { id: 'cf-gpt-oss-120b', name: 'GPT OSS 120B', model: '@cf/openai/gpt-oss-120b' },
+      { id: 'cf-llama-3.3-70b', name: 'Llama 3.3 70B', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }
     ]
   });
   return providers;
