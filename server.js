@@ -1,4 +1,4 @@
-// SOFT AI ROOM v1.4 — Mistral model added through Cloudflare Workers AI.
+// SOFT AI ROOM v1.4 — organized model catalog and favorites.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -44,8 +44,6 @@ function loadProviders() {
     apiKey: process.env.CLOUDFLARE_API_TOKEN,
     models: [
       { id: 'cf-llama-3.1-8b', name: 'Llama 3.1 8B', model: '@cf/meta/llama-3.1-8b-instruct' },
-      { id: 'cf-gpt-oss-20b', name: 'GPT OSS 20B', model: '@cf/openai/gpt-oss-20b' },
-      { id: 'cf-gpt-oss-120b', name: 'GPT OSS 120B', model: '@cf/openai/gpt-oss-120b' },
       { id: 'cf-llama-3.3-70b', name: 'Llama 3.3 70B', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' },
       { id: 'cf-mistral-small-3.1-24b', name: 'Mistral Small 3.1 24B', model: '@cf/mistralai/mistral-small-3.1-24b-instruct' }
     ]
