@@ -72,7 +72,7 @@ async function callModel(model, messages, system) {
   });
   const result = await upstream.json().catch(()=>({}));
   if (!upstream.ok) {
-    const detail=String(result.error?.message||result.message||'').replace(/Bearer\\s+\\S+/gi,'Bearer [скрыто]').slice(0,220);
+    const detail=String(result.error?.message||result.message||'').replace(/Bearer\s+\S+/gi,'Bearer [скрыто]').slice(0,220);
     console.error('[AI provider error]',{provider:provider.name,model:model.model,status:upstream.status,detail});
     throw new Error(provider.name+' · ошибка '+upstream.status+(detail?': '+detail:''));
   }
@@ -206,7 +206,7 @@ const server=http.createServer(async(req,res)=>{
             }
           }
           const contributions=replies.filter(item=>!item.error&&!item.name.startsWith('Итог команды')).map(item=>
-            'Модель: '+item.name+'\\nВклад: '+String(item.content||'').slice(0,2500)
+            'Модель: '+item.name+'\nВклад: '+String(item.content||'').slice(0,2500)
           );
           if(!contributions.length){
             replies.push({name:'Итог команды · ошибка',content:'Не удалось получить ни одного ответа от участников. Проверь доступность выбранных провайдеров и попробуй ещё раз.',error:true});
@@ -221,13 +221,13 @@ const server=http.createServer(async(req,res)=>{
               'Не утверждай, что запускал код, открывал сайты или проверял результат, если этого фактически не делал.',
               webContext
             ].filter(Boolean).join(' ');
-            const synthesisPrompt='ИСХОДНАЯ ЗАДАЧА:\\n'+messages[messages.length-1].content.slice(0,6000)+'\\n\\nОТВЕТЫ УЧАСТНИКОВ:\\n\\n'+contributions.join('\\n\\n');
+            const synthesisPrompt='ИСХОДНАЯ ЗАДАЧА:\n'+messages[messages.length-1].content.slice(0,6000)+'\n\nОТВЕТЫ УЧАСТНИКОВ:\n\n'+contributions.join('\\n\\n');
             try{
               const result=await callModel(leadModel,[{role:'user',content:synthesisPrompt}],finalSystem+' Ты работаешь на модели '+leadModel.model+'; провайдер '+leadModel.provider+'. Не называй себя другой моделью.');
               replies.push({name:'Итог команды · '+leadModel.name+' · '+leadModel.provider,provider:leadModel.provider,requestedModel:leadModel.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content:result.content});
             }catch(e){
               console.error('[AI Team synthesis failed]',{provider:leadModel.provider,model:leadModel.model,error:e.message});
-              replies.push({name:'Итог команды · ошибка',content:'Не удалось собрать общий итог: '+e.message+'\\nОтветы участников сохранены выше — их можно использовать отдельно.',error:true});
+              replies.push({name:'Итог команды · ошибка',content:'Не удалось собрать общий итог: '+e.message+'\nОтветы участников сохранены выше — их можно использовать отдельно.',error:true});
             }
           }
           return send(res,200,{mode,replies,sources});
