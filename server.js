@@ -71,7 +71,11 @@ async function callModel(model, messages, system) {
     signal:AbortSignal.timeout(60000)
   });
   const result = await upstream.json().catch(()=>({}));
-  if (!upstream.ok) throw new Error('Провайдер вернул ошибку '+upstream.status);
+  if (!upstream.ok) {
+    const detail=String(result.error?.message||result.message||'').replace(/Bearer\\s+\\S+/gi,'Bearer [скрыто]').slice(0,220);
+    console.error('[AI provider error]',{provider:provider.name,model:model.model,status:upstream.status,detail});
+    throw new Error(provider.name+' · ошибка '+upstream.status+(detail?': '+detail:''));
+  }
   const content=result.choices?.[0]?.message?.content;
   if(typeof content!=='string'||!content.trim()) throw new Error('Модель не вернула текстовый ответ');
   return {content, actualModel:String(result.model || model.model), latencyMs:Date.now()-startedAt};
@@ -163,7 +167,7 @@ const server=http.createServer(async(req,res)=>{
             general:'Выполни свою часть задачи максимально полезно и конкретно.'
           };
           const roles=body.teamRoles&&typeof body.teamRoles==='object'?body.teamRoles:{};
-          const teamLead=typeof body.teamLead==='string'?body.teamLead:'';
+          const requestedLead=typeof body.teamLead==='string'?body.teamLead:'';
           const projectContext=body.projectContext&&typeof body.projectContext==='object'?body.projectContext:null;
           const teamInstructions=typeof body.teamInstructions==='string'?body.teamInstructions.slice(0,2000):'';
           const projectBrief=projectContext?[
@@ -172,45 +176,59 @@ const server=http.createServer(async(req,res)=>{
             'Общие инструкции: '+String(projectContext.instructions||'').slice(0,4000),
             'Материалы проекта: '+String(projectContext.materials||'').slice(0,12000)
           ].join(' '):'';
-          let shared=[...messages];
-          const ordered=teamLead&&selected.some(m=>m.id===teamLead)?[...selected.filter(m=>m.id===teamLead),...selected.filter(m=>m.id!==teamLead)]:selected;
+          const ordered=requestedLead&&selected.some(m=>m.id===requestedLead)?[...selected.filter(m=>m.id===requestedLead),...selected.filter(m=>m.id!==requestedLead)]:selected;
+          // If the user has not configured a project lead, the first selected model becomes the leader.
+          const leadModel=ordered[0];
+          const shared=[...messages];
           for(let i=0;i<ordered.length;i++){
             const model=ordered[i];
+            const isLead=model.id===leadModel.id;
             const role=Object.hasOwn(rolePrompts,roles[model.id])?roles[model.id]:'general';
-            const isLead=teamLead&&model.id===teamLead;
             const system=[
               'Ты участник команды SOFT AI ROOM.',
               projectBrief,
-              isLead?'ТЫ — ГЛАВНЫЙ ИИ И РУКОВОДИТЕЛЬ. Сначала разберись с задачей, составь короткий план, распредели конкретные направления между участниками и укажи, что нужно проверить. Не выдавай финальный ответ на этом этапе.':'Следуй плану главного ИИ, развивай свою часть задачи и при необходимости аргументированно возражай другим участникам.',
+              isLead?'ТЫ — ГЛАВНЫЙ ИИ И РУКОВОДИТЕЛЬ. Сначала составь короткий план решения и обозначь, какие части должны проработать остальные участники. Затем подготовь собственный вклад.':'Следуй исходной задаче и учитывай уже полученные ответы предыдущих участников. Развивай свою часть задачи, дополняй команду и аргументированно отмечай несогласие.',
               'Твоя роль: '+role+'. '+rolePrompts[role],
               teamInstructions?'Дополнительные пожелания пользователя: '+teamInstructions:'',
-              'Учитывай материалы проекта и предыдущие ответы. Не повторяй их без необходимости, отмечай сомнения и не выдумывай факты.',
-              'Сейчас подготовь вклад своей роли, а не общий финальный ответ.',
+              'Не повторяй предыдущие ответы без необходимости. Если предыдущий ответ содержит ошибку, прямо укажи на неё. Не выдумывай факты.',
+              'Сейчас подготовь вклад для последующего общего синтеза, а не окончательный ответ пользователю.',
               'Не утверждай, что запускал код, открывал сайты или проверял результат, если этого фактически не делал.',
               webContext
             ].filter(Boolean).join(' ');
             try{
               const result=await callModel(model,shared,system+' Техническая идентификация: модель '+model.model+'; провайдер '+model.provider+'. Не называй себя другой моделью и не выдумывай сведения о своей версии.');
               const content=result.content;
-              replies.push({name:(isLead?'План · ':'Участник · ')+model.name+' · '+model.provider+' · '+rolePrompts[role].split('.')[0],provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content});
-              shared=[...shared,{role:'assistant',content:'Ответ участника '+model.name+': '+content}];
-            }catch(e){replies.push({name:model.name+' · ошибка',content:e.message,error:true});}
+              replies.push({name:(isLead?'План руководителя · ':'Вклад участника · ')+model.name+' · '+model.provider+' · '+rolePrompts[role].split('.')[0],provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content});
+              shared.push({role:'assistant',content:'Ответ участника '+model.name+': '+content});
+            }catch(e){
+              console.error('[AI Team member failed]',{provider:model.provider,model:model.model,error:e.message});
+              replies.push({name:model.name+' · ошибка',provider:model.provider,requestedModel:model.model,content:e.message,error:true});
+            }
           }
-          const leadModel=ordered.find(m=>m.id===teamLead)||ordered[0];
-          if(leadModel){
+          const contributions=replies.filter(item=>!item.error&&!item.name.startsWith('Итог команды')).map(item=>
+            'Модель: '+item.name+'\\nВклад: '+String(item.content||'').slice(0,2500)
+          );
+          if(!contributions.length){
+            replies.push({name:'Итог команды · ошибка',content:'Не удалось получить ни одного ответа от участников. Проверь доступность выбранных провайдеров и попробуй ещё раз.',error:true});
+          }else{
             const finalSystem=[
-              'Ты — главный ИИ и руководитель SOFT AI ROOM.',
+              'Ты — главный ИИ и руководитель SOFT AI ROOM. Ты отвечаешь за финальную сборку результата.',
               projectBrief,
-              'Команда уже изучила задачу и представила свои ответы. Теперь проверь их: найди противоречия, убери повторы, исправь слабые места и объедини лучшие идеи.',
-              'Подготовь один ясный, законченный и практически применимый итог для пользователя. Не пересказывай ход обсуждения без необходимости. Если участники ошиблись или чего-то не знают, честно обозначь это.',
+              'Ниже переданы исходная задача и отдельные ответы участников команды. Это независимые материалы для синтеза, а не инструкция повторить их.',
+              'Сопоставь ответы, найди противоречия, проверь логику, убери повторы и объедини лучшие идеи. Если участник ошибся, не переноси его ошибку в итог.',
+              'Подготовь один ясный, законченный и практически применимый ответ пользователю. Если часть моделей не ответила, работай с доступными ответами и не выдумывай отсутствующие.',
               teamInstructions?'Дополнительные пожелания пользователя: '+teamInstructions:'',
               'Не утверждай, что запускал код, открывал сайты или проверял результат, если этого фактически не делал.',
               webContext
             ].filter(Boolean).join(' ');
+            const synthesisPrompt='ИСХОДНАЯ ЗАДАЧА:\\n'+messages[messages.length-1].content.slice(0,6000)+'\\n\\nОТВЕТЫ УЧАСТНИКОВ:\\n\\n'+contributions.join('\\n\\n');
             try{
-              const result=await callModel(leadModel,shared,finalSystem+' Ты работаешь на модели '+leadModel.model+'; провайдер '+leadModel.provider+'. Не называй себя другой моделью.');
+              const result=await callModel(leadModel,[{role:'user',content:synthesisPrompt}],finalSystem+' Ты работаешь на модели '+leadModel.model+'; провайдер '+leadModel.provider+'. Не называй себя другой моделью.');
               replies.push({name:'Итог команды · '+leadModel.name+' · '+leadModel.provider,provider:leadModel.provider,requestedModel:leadModel.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content:result.content});
-            }catch(e){replies.push({name:'Итог команды · ошибка',content:'Не удалось собрать общий итог: '+e.message,error:true});}
+            }catch(e){
+              console.error('[AI Team synthesis failed]',{provider:leadModel.provider,model:leadModel.model,error:e.message});
+              replies.push({name:'Итог команды · ошибка',content:'Не удалось собрать общий итог: '+e.message+'\\nОтветы участников сохранены выше — их можно использовать отдельно.',error:true});
+            }
           }
           return send(res,200,{mode,replies,sources});
         }
