@@ -221,7 +221,7 @@ const server=http.createServer(async(req,res)=>{
               'Не утверждай, что запускал код, открывал сайты или проверял результат, если этого фактически не делал.',
               webContext
             ].filter(Boolean).join(' ');
-            const synthesisPrompt='ИСХОДНАЯ ЗАДАЧА:\n'+messages[messages.length-1].content.slice(0,6000)+'\n\nОТВЕТЫ УЧАСТНИКОВ:\n\n'+contributions.join('\\n\\n');
+            const synthesisPrompt='ИСХОДНАЯ ЗАДАЧА:\n'+messages[messages.length-1].content.slice(0,6000)+'\n\nОТВЕТЫ УЧАСТНИКОВ:\n\n'+contributions.join('\n\n');
             try{
               const result=await callModel(leadModel,[{role:'user',content:synthesisPrompt}],finalSystem+' Ты работаешь на модели '+leadModel.model+'; провайдер '+leadModel.provider+'. Не называй себя другой моделью.');
               replies.push({name:'Итог команды · '+leadModel.name+' · '+leadModel.provider,provider:leadModel.provider,requestedModel:leadModel.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content:result.content});
