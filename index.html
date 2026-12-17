@@ -119,7 +119,101 @@ html,body{height:100%;min-height:100%;overflow:hidden}
 .scroll-controls button:hover{border-color:var(--accent)}
 @media(max-width:760px){.scroll-controls{right:13px;bottom:105px}.scroll-controls button{width:35px;height:35px}}
 
-.project-tools{display:flex;gap:6px;margin:0 0 7px}.project-tools button{flex:1;border:1px solid var(--line);border-radius:9px;background:var(--panel2);padding:8px;font-size:11px;color:var(--muted)}.project-list{display:flex;flex-direction:column;gap:4px;max-height:22vh;overflow:auto}.project-row{display:flex;gap:4px;align-items:center}.project-row button:first-child{flex:1;min-width:0;text-align:left;border:0;border-radius:9px;background:transparent;padding:9px 10px;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.project-row button.active,.project-row button:first-child:hover{background:var(--panel2);color:var(--text)}.project-row .project-edit{border:0;background:transparent;color:var(--muted);padding:6px}.project-select{max-width:180px;border:1px solid var(--line);border-radius:9px;padding:7px;background:var(--panel);color:var(--text);font:inherit;font-size:11px}.project-modal{display:none;position:fixed;inset:0;z-index:1200;place-items:center;padding:18px;background:#15152566;backdrop-filter:blur(8px)}.project-modal.visible{display:grid}.project-card{width:min(480px,100%);padding:23px;border:1px solid var(--line);border-radius:20px;background:var(--panel);box-shadow:0 24px 80px #0003}.project-card h2{margin:0 0 5px;font-size:21px}.project-card p{color:var(--muted);font-size:12px}.project-card label{display:block;margin:11px 0 5px;color:var(--muted);font-size:11px;font-weight:700}.project-card input,.project-card textarea,.project-card select{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);padding:10px;font:inherit;font-size:12px}.project-card textarea{min-height:65px;resize:vertical}#projectMaterialsInput{min-height:92px}.project-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.project-actions button{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:9px 13px;font-size:11px}.project-actions .primary{border:0;background:linear-gradient(110deg,#dca6ce,#9dbff0);color:#fff}.project-group{display:flex;flex-direction:column;gap:2px}.project-chats{margin:0 0 6px 12px;padding-left:9px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:3px}.project-chat,.project-chat-add{width:100%;border:0;border-radius:8px;background:transparent;color:var(--muted);padding:7px 9px;text-align:left;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.project-chat:hover,.project-chat.active{background:var(--panel2);color:var(--text)}.project-chat-add{color:var(--accent);font-weight:650}.project-chat-empty{padding:7px 9px;color:var(--muted);font-size:10px}</style>
+.project-tools{display:flex;gap:6px;margin:0 0 7px}.project-tools button{flex:1;border:1px solid var(--line);border-radius:9px;background:var(--panel2);padding:8px;font-size:11px;color:var(--muted)}.project-list{display:flex;flex-direction:column;gap:4px;max-height:22vh;overflow:auto}.project-row{display:flex;gap:4px;align-items:center}.project-row button:first-child{flex:1;min-width:0;text-align:left;border:0;border-radius:9px;background:transparent;padding:9px 10px;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.project-row button.active,.project-row button:first-child:hover{background:var(--panel2);color:var(--text)}.project-row .project-edit{border:0;background:transparent;color:var(--muted);padding:6px}.project-select{max-width:180px;border:1px solid var(--line);border-radius:9px;padding:7px;background:var(--panel);color:var(--text);font:inherit;font-size:11px}.project-modal{display:none;position:fixed;inset:0;z-index:1200;place-items:center;padding:18px;background:#15152566;backdrop-filter:blur(8px)}.project-modal.visible{display:grid}.project-card{width:min(480px,100%);padding:23px;border:1px solid var(--line);border-radius:20px;background:var(--panel);box-shadow:0 24px 80px #0003}.project-card h2{margin:0 0 5px;font-size:21px}.project-card p{color:var(--muted);font-size:12px}.project-card label{display:block;margin:11px 0 5px;color:var(--muted);font-size:11px;font-weight:700}.project-card input,.project-card textarea,.project-card select{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);padding:10px;font:inherit;font-size:12px}.project-card textarea{min-height:65px;resize:vertical}#projectMaterialsInput{min-height:92px}.project-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.project-actions button{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:9px 13px;font-size:11px}.project-actions .primary{border:0;background:linear-gradient(110deg,#dca6ce,#9dbff0);color:#fff}.project-group{display:flex;flex-direction:column;gap:2px}.project-chats{margin:0 0 6px 12px;padding-left:9px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:3px}.project-chat,.project-chat-add{width:100%;border:0;border-radius:8px;background:transparent;color:var(--muted);padding:7px 9px;text-align:left;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.project-chat:hover,.project-chat.active{background:var(--panel2);color:var(--text)}.project-chat-add{color:var(--accent);font-weight:650}.project-chat-empty{padding:7px 9px;color:var(--muted);font-size:10px}
+/* SOFT AI ROOM — refreshed workspace layout */
+.app{grid-template-columns:286px minmax(0,1fr);transition:grid-template-columns .22s ease}
+.sidebar{padding:18px 13px 12px;gap:12px;overflow:hidden}
+.brand{padding:2px 7px 8px;min-height:42px}
+.brand-copy{min-width:0}
+.new-chat{width:100%;min-height:44px;border-radius:12px;padding:10px 13px;box-shadow:none;background:var(--panel2)}
+.new-chat .plus{font-size:18px;line-height:1}
+.sidebar-scroll{display:flex;flex-direction:column;gap:17px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
+.side-section{min-width:0}
+.side-label{padding:3px 9px 8px;font-size:10px;letter-spacing:1.15px}
+.project-tools{margin:0 0 7px;gap:6px}
+.project-tools button{display:flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;padding:9px 10px;border-radius:10px}
+.tool-icon{font-size:14px;color:var(--accent);flex:0 0 auto}
+.project-list{max-height:none;overflow:visible}
+.rooms-section{display:flex;flex-direction:column;min-height:110px;flex:1}
+.room-search{padding:10px 11px;margin-bottom:8px}
+.room-list{max-height:none;min-height:50px;flex:1;overflow-y:auto;overscroll-behavior:contain}
+.room{padding:10px 11px;font-size:13px}
+.side-link{width:100%;padding:10px 11px;box-shadow:none;background:transparent;border-color:transparent}
+.side-icon{width:18px;text-align:center;color:var(--accent);font-size:16px}
+.backup-tools{margin-top:5px;border-top:1px solid var(--line);padding:10px 5px 0;color:var(--muted);font-size:11px}
+.backup-tools summary{cursor:pointer;list-style:none;padding:4px 5px}
+.backup-tools summary::-webkit-details-marker{display:none}
+.backup-tools summary:after{content:"＋";float:right;color:var(--muted)}
+.backup-tools[open] summary:after{content:"−"}
+.backup-tools .data-tools{margin-top:8px}
+.side-bottom{position:relative;bottom:auto;margin-top:0;padding:10px 0 0;background:transparent;flex-shrink:0}
+.profile{width:100%;padding:9px;border-radius:12px;gap:10px}
+.profile-copy{min-width:0;flex:1}
+.profile-name,.profile-note{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-more{color:var(--muted);font-size:18px;padding:0 5px}
+.sidebar-toggle{display:grid;flex:0 0 auto;width:36px;height:36px}
+.topbar{justify-content:flex-start;gap:13px;padding:0 25px}
+.crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+.top-actions{flex:0 0 auto}
+.workspace{padding:24px clamp(18px,3vw,44px) 25px}
+.messages,.model-area,.team-panel,.composer{width:min(1040px,100%)}
+.messages{gap:14px;margin-bottom:18px}
+.message{padding:18px 22px;font-size:16px;line-height:1.75;border-radius:16px}
+.message.user{max-width:82%}
+.message .who{font-size:10px;margin-bottom:7px}
+.message-body table{font-size:13px}
+.composer{padding:15px 18px 12px;border-radius:18px}
+.composer textarea{font-size:16px;line-height:1.55;min-height:62px}
+.mode-wrap{width:min(640px,100%)}
+.welcome{width:min(900px,100%)}
+.sidebar-backdrop{display:none}
+.app.sidebar-collapsed{grid-template-columns:76px minmax(0,1fr)}
+.app.sidebar-collapsed .sidebar{padding-left:10px;padding-right:10px}
+.app.sidebar-collapsed .brand{justify-content:center;padding-left:0;padding-right:0}
+.app.sidebar-collapsed .brand-copy,.app.sidebar-collapsed .side-label,.app.sidebar-collapsed .sidebar-scroll,.app.sidebar-collapsed .new-chat .button-label,.app.sidebar-collapsed .profile-copy,.app.sidebar-collapsed .profile-more{display:none}
+.app.sidebar-collapsed .new-chat{justify-content:center;padding:9px 0}
+.app.sidebar-collapsed .new-chat .plus{font-size:22px}
+.app.sidebar-collapsed .side-bottom{padding-top:10px}
+.app.sidebar-collapsed .profile{justify-content:center;padding:8px 0}
+@media(max-width:760px){
+  .app{display:block;grid-template-columns:none;height:100dvh}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;width:min(86vw,320px);height:100dvh;min-height:0;transform:translateX(-105%);transition:transform .24s ease;z-index:20;box-shadow:0 18px 55px #0002;background:var(--panel);padding:18px 13px 12px}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar-backdrop{position:fixed;inset:0;z-index:19;background:#11132266;backdrop-filter:blur(2px)}
+  .sidebar.open + .sidebar-backdrop{display:block}
+  .app.sidebar-collapsed{display:block}
+  .app.sidebar-collapsed .sidebar{padding:18px 13px 12px}
+  .app.sidebar-collapsed .brand-copy,.app.sidebar-collapsed .side-label,.app.sidebar-collapsed .sidebar-scroll,.app.sidebar-collapsed .new-chat .button-label,.app.sidebar-collapsed .profile-copy,.app.sidebar-collapsed .profile-more{display:initial}
+  .app.sidebar-collapsed .sidebar-scroll{display:flex}
+  .app.sidebar-collapsed .new-chat{justify-content:flex-start;padding:10px 13px}
+  .app.sidebar-collapsed .profile{justify-content:flex-start;padding:9px}
+  .main{height:100dvh;min-height:0}
+  .topbar{height:58px;padding:0 12px;gap:10px}
+  .sidebar-toggle{display:grid}
+  .project-select{max-width:112px;font-size:10px;padding:6px}
+  .top-actions{gap:6px}
+  #signOutBtn{font-size:9px;padding:6px 7px}
+  .workspace{padding:17px 13px calc(18px + env(safe-area-inset-bottom))}
+  .welcome{margin-top:auto;margin-bottom:20px}
+  .welcome h1{font-size:clamp(27px,8vw,36px)}
+  .messages,.model-area,.team-panel,.composer{width:100%}
+  .messages{gap:11px;margin-bottom:14px}
+  .message{font-size:15px;line-height:1.7;padding:15px 16px}
+  .message.user{max-width:92%}
+  .composer{padding:12px 13px 10px;border-radius:16px;bottom:7px}
+  .composer textarea{font-size:16px;min-height:58px}
+  .mode-wrap{margin-bottom:12px}
+  .model-area{margin-bottom:12px}
+  .team-panel{margin-bottom:12px}
+  .scroll-controls{right:12px;bottom:100px}
+  .footer-note{font-size:9px}
+}
+@media(min-width:761px){
+  .sidebar-toggle{display:grid}
+  .app.sidebar-collapsed .sidebar{overflow:hidden}
+}
+
+</style>
 </head>
 <body>
 <div class="auth-gate" id="authGate"><div class="auth-card">
@@ -132,12 +226,30 @@ html,body{height:100%;min-height:100%;overflow:hidden}
 </form><div class="auth-status" id="authStatus" role="status">Используй свою почту и пароль. Не передавай пароль другим людям.</div>
 </div></div>
 <div class="app">
-<aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">S</div><div><div class="brand-name">SOFT AI ROOM</div><div class="brand-sub">MULTI-MODEL WORKSPACE</div></div></div>
-<button class="new-chat" id="newChat"><span class="plus">＋</span> Новая комната</button>
-<div class="side-label">ПРОЕКТЫ</div><div class="project-tools"><button id="newProjectBtn" type="button">＋ Новый проект</button><button id="allProjectsBtn" type="button">Все чаты</button></div><div class="project-list" id="projectList"></div><div class="side-label">КОМНАТЫ</div><input class="room-search" id="roomSearch" type="search" placeholder="Поиск по комнатам…" aria-label="Поиск по комнатам"><div class="room-list" id="roomList"></div>
-<div class="side-label">ПЛАТФОРМА</div><button class="side-link" id="plansBtn">✧ Подписка и возможности</button><div class="data-tools"><button id="exportBtn">↓ Скачать резервную копию</button><button id="importBtn">↑ Импортировать историю</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
-<div class="side-bottom"><button class="profile profile-open" id="profileBtn" type="button" aria-label="Открыть профиль"><div class="avatar" id="profileAvatar">S</div><div><div class="profile-name">Гостевой режим</div><div class="profile-note" id="profileEmail">Личный аккаунт</div></div></button></div></aside>
-<main class="main"><header class="topbar"><button class="icon-btn mobile-menu" id="menuBtn" aria-label="Открыть меню">☰</button><div class="crumb">Комнаты / <b id="roomTitle">Новая комната</b></div><select class="project-select" id="roomProjectSelect" aria-label="Проект комнаты"><option value="">Без проекта</option></select><div class="top-actions"><span class="theme-label" id="themeLabel">Светлая тема</span><button class="icon-btn" id="themeBtn" title="Сменить тему">☾</button><button id="signOutBtn" type="button">Выйти</button></div></header>
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><div class="brand-mark">S</div><div class="brand-copy"><div class="brand-name">SOFT AI ROOM</div><div class="brand-sub">MULTI-MODEL WORKSPACE</div></div></div>
+  <button class="new-chat" id="newChat" type="button"><span class="plus">＋</span><span class="button-label">Новая комната</span></button>
+  <div class="sidebar-scroll">
+    <div class="side-section">
+      <div class="side-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+      <div class="project-tools"><button id="newProjectBtn" type="button"><span class="tool-icon">＋</span><span class="button-label">Новый проект</span></button><button id="allProjectsBtn" type="button"><span class="tool-icon">⌘</span><span class="button-label">Все чаты</span></button></div>
+      <div class="project-list" id="projectList"></div>
+    </div>
+    <div class="side-section rooms-section">
+      <div class="side-label">КОМНАТЫ</div>
+      <input class="room-search" id="roomSearch" type="search" placeholder="Поиск по комнатам…" aria-label="Поиск по комнатам">
+      <div class="room-list" id="roomList"></div>
+    </div>
+    <div class="side-section tools-section">
+      <div class="side-label">ИНСТРУМЕНТЫ</div>
+      <button class="side-link" id="plansBtn" type="button"><span class="side-icon">✧</span><span class="button-label">Подписка и возможности</span></button>
+      <details class="backup-tools"><summary>Резервная копия</summary><div class="data-tools"><button id="exportBtn" type="button">↓ Скачать резервную копию</button><button id="importBtn" type="button">↑ Импортировать историю</button><input id="importFile" type="file" accept="application/json,.json" hidden></div></details>
+    </div>
+  </div>
+  <div class="side-bottom"><button class="profile profile-open" id="profileBtn" type="button" aria-label="Открыть профиль"><div class="avatar" id="profileAvatar">S</div><div class="profile-copy"><div class="profile-name">Гостевой режим</div><div class="profile-note" id="profileEmail">Личный аккаунт</div></div><span class="profile-more">···</span></button></div>
+</aside>
+<div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+<main class="main"><header class="topbar"><button class="icon-btn sidebar-toggle" id="menuBtn" type="button" aria-label="Свернуть или открыть меню" title="Свернуть или открыть меню">☰</button><div class="crumb">Комнаты / <b id="roomTitle">Новая комната</b></div><select class="project-select" id="roomProjectSelect" aria-label="Проект комнаты"><option value="">Без проекта</option></select><div class="top-actions"><span class="theme-label" id="themeLabel">Светлая тема</span><button class="icon-btn" id="themeBtn" title="Сменить тему">☾</button><button id="signOutBtn" type="button">Выйти</button></div></header>
 <section class="workspace" id="workspace"><div class="welcome" id="welcome"><div class="eyebrow"><span class="dot"></span> Одно пространство — несколько AI</div><h1>Думай шире.<br><span class="gradient-text">Создавай вместе с AI.</span></h1><p>Выбирай модели, собирай команду и решай задачи вместе.</p></div>
 <div class="mode-wrap" aria-label="Режим работы"><button class="mode active" data-mode="solo">Общий чат<small>Один выбранный ИИ</small></button><button class="mode" data-mode="compare">Сравнение<small>Ответы рядом</small></button><button class="mode" data-mode="team">AI Team<small>Работа по цепочке</small></button></div>
 <div class="model-area"><div class="model-head"><strong>ТВОЯ AI-КОМАНДА</strong><span id="modelCount">Загрузка каталога…</span></div><div class="model-tools"><input id="modelSearch" class="model-search" type="search" placeholder="Поиск моделей…" aria-label="Поиск моделей"><button id="favoritesOnly" class="favorites-filter" type="button" aria-pressed="false">☆ Избранные</button></div><div class="models" id="models"><div class="model-empty">Загружаем доступные модели…</div></div><button class="model-info-toggle" id="modelInfoToggle" type="button" aria-expanded="false">ⓘ Информация о моделях и статусе</button><div class="model-info" id="modelInfo" aria-live="polite"></div></div>
@@ -435,7 +547,14 @@ $('#projectSave').onclick=()=>{
 };
 $('#roomProjectSelect').addEventListener('change',e=>{active().projectId=e.target.value||null;state.activeProjectId=active().projectId;save();renderProjects();renderRooms();renderCatalog()});
 function newRoom(){const r=makeRoom();state.rooms.unshift(r);state.activeId=r.id;save();render();$('#sidebar').classList.remove('open')}
-$('#newChat').onclick=newRoom;$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');$('#roomSearch').addEventListener('input',renderRooms);
+$('#newChat').onclick=newRoom;
+$('#menuBtn').onclick=()=>{
+ if(window.matchMedia('(max-width:760px)').matches){$('#sidebar').classList.toggle('open')}
+ else{const app=document.querySelector('.app');app.classList.toggle('sidebar-collapsed');localStorage.setItem('soft-ai-room-sidebar-collapsed',app.classList.contains('sidebar-collapsed')?'1':'0')}
+};
+$('#sidebarBackdrop').onclick=()=>$('#sidebar').classList.remove('open');
+if(localStorage.getItem('soft-ai-room-sidebar-collapsed')==='1'&&!window.matchMedia('(max-width:760px)').matches)document.querySelector('.app').classList.add('sidebar-collapsed');
+$('#roomSearch').addEventListener('input',renderRooms);
 
 $('#plansBtn').onclick=()=>alert('Тарифы и оплата пока проектируются. Подключение собственных API будет доступно только после появления аккаунтов, защищённого хранилища ключей и серверных лимитов.');
 $('#exportBtn').onclick=()=>{try{const backup={format:'soft-ai-room-backup',version:1,exportedAt:new Date().toISOString(),state};const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='soft-ai-room-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url)}catch(e){alert('Не удалось создать резервную копию: '+e.message)}};
