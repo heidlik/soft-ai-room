@@ -197,10 +197,10 @@ const server=http.createServer(async(req,res)=>{
             ].filter(Boolean).join(' ');
             try{
               const result=await callModel(model,messages,system+' Техническая идентификация: модель '+model.model+'; провайдер '+model.provider+'. Не называй себя другой моделью и не выдумывай сведения о своей версии.');
-              return {model,role,isLead,reply:{name:(isLead?'Вклад руководителя · ':'Вклад участника · ')+model.name+' · '+model.provider+' · '+rolePrompts[role].split('.')[0],provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content:result.content}};
+              return {model,role,isLead,reply:{modelId:model.id,name:(isLead?'Вклад руководителя · ':'Вклад участника · ')+model.name+' · '+model.provider+' · '+rolePrompts[role].split('.')[0],provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content:result.content}};
             }catch(e){
               console.error('[AI Team member failed]',{provider:model.provider,model:model.model,error:e.message});
-              return {model,role,isLead,reply:{name:model.name+' · ошибка',provider:model.provider,requestedModel:model.model,content:e.message,error:true}};
+              return {model,role,isLead,reply:{modelId:model.id,name:model.name+' · ошибка',provider:model.provider,requestedModel:model.model,content:e.message,error:true}};
             }
           }));
           replies.push(...memberResults.map(item=>item.reply));
@@ -246,7 +246,7 @@ const server=http.createServer(async(req,res)=>{
           const projectContext=body.projectContext&&typeof body.projectContext==='object'?body.projectContext:null;
           const identity=(projectContext?'Контекст проекта «'+String(projectContext.name||'').slice(0,80)+'»: '+String(projectContext.description||'').slice(0,500)+' '+String(projectContext.instructions||'').slice(0,4000)+' Материалы проекта: '+String(projectContext.materials||'').slice(0,12000)+' ':'')+'Ты работаешь внутри SOFT AI ROOM. Твоя настроенная модель: '+model.model+'. Провайдер: '+model.provider+'. Если спрашивают о твоей модели или провайдере, называй именно эти значения. Не утверждай, что ты GPT-4 или другая модель, если это не соответствует указанному идентификатору. Не выдумывай дату отсечения знаний. '+(webContext?'Для этого запроса тебе переданы результаты веб-поиска. Используй их, ссылайся на номера источников в квадратных скобках и не говори, что интернета нет. ':'Если веб-поиск не был включён, честно сообщай об ограничениях доступных инструментов.')+' '+webContext;
           try{const result=await callModel(model,messages,identity);return {modelId:model.id,name:model.name+' · '+model.provider,provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content:result.content}}
-          catch(e){return {name:model.name+' · ошибка',provider:model.provider,requestedModel:model.model,content:e.message,error:true}}
+          catch(e){return {modelId:model.id,name:model.name+' · ошибка',provider:model.provider,requestedModel:model.model,content:e.message,error:true}}
         }));
         return send(res,200,{mode,replies:results,sources});
       }catch(e){return send(res,400,{error:'Не удалось обработать запрос. Проверь формат сообщения.'})}
