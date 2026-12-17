@@ -43,7 +43,7 @@ function loadProviders() {
     baseUrl: 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID) + '/ai/v1',
     apiKey: process.env.CLOUDFLARE_API_TOKEN,
     models: [
-      { id: 'cf-llama-3.1-8b', name: 'Llama 3.1 8B', model: '@cf/meta/llama-3.1-8b-instruct' },
+      { id: 'cf-llama-3.1-8b', name: 'Llama 3.1 8B', model: '@cf/meta/llama-3.1-8b-instruct-fast' },
       { id: 'cf-llama-3.3-70b', name: 'Llama 3.3 70B', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' },
       { id: 'cf-mistral-small-3.1-24b', name: 'Mistral Small 3.1 24B', model: '@cf/mistralai/mistral-small-3.1-24b-instruct' }
     ]
