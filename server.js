@@ -155,6 +155,7 @@ const server=http.createServer(async(req,res)=>{
             else webContext='Актуальные результаты веб-поиска на '+new Date().toISOString()+':\\n'+sources.map((s,i)=>'['+(i+1)+'] '+s.title+'\\nURL: '+s.url+'\\nФрагмент: '+s.content).join('\\n\\n')+'\\nИспользуй эти материалы для актуальных фактов, сопоставляй источники, указывай номера [1], [2] в тексте. Не утверждай, что у тебя нет доступа к интернету в этом запросе. Если источники не подтверждают факт, так и скажи.';
           }catch(e){return send(res,503,{error:e.message})}
         }
+        if(requestController.signal.aborted)return;
         const replies=[];
         if(mode==='team'){
           const rolePrompts={
@@ -244,6 +245,7 @@ const server=http.createServer(async(req,res)=>{
             if(finalReply) replies.push(finalReply);
             else replies.push({name:'Итог команды · ошибка',content:'Не удалось собрать общий итог ни одной из ответивших моделей. Ответы участников сохранены выше. Ошибки синтеза: '+synthesisErrors.join(' | '),error:true});
           }
+          if(requestController.signal.aborted)return;
           return send(res,200,{mode,replies,sources});
         }
         const results=await Promise.all(selected.map(async model=>{
@@ -253,6 +255,7 @@ const server=http.createServer(async(req,res)=>{
           try{const result=await callModel(model,messages,identity,1200,requestController.signal);return {modelId:model.id,name:model.name+' · '+model.provider,provider:model.provider,requestedModel:model.model,actualModel:result.actualModel,latencyMs:result.latencyMs,content:result.content}}
           catch(e){return {modelId:model.id,name:model.name+' · ошибка',provider:model.provider,requestedModel:model.model,content:e.message,error:true}}
         }));
+        if(requestController.signal.aborted)return;
         return send(res,200,{mode,replies:results,sources});
       }catch(e){return send(res,400,{error:'Не удалось обработать запрос. Проверь формат сообщения.'})}
     });
