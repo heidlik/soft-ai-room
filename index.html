@@ -420,7 +420,7 @@ function renderVisualBlocks(root){
  root.querySelectorAll('pre code').forEach(code=>{
   const cls=code.className||'',source=(code.textContent||'').trim(),pre=code.closest('pre');
   if(!pre)return;
-  if(/language-chart\\b/.test(cls)){
+  if(/language-chart\b/.test(cls)){
    const card=document.createElement('section');card.className='visual-card';
    const head=document.createElement('div');head.className='visual-card-head';
    const mark=document.createElement('span');mark.className='visual-mark';mark.textContent='▥';
@@ -470,7 +470,7 @@ function renderVisualBlocks(root){
     const fallback=document.createElement('details');fallback.className='visual-source';const summary=document.createElement('summary');summary.textContent='Показать исходные данные';const preFallback=document.createElement('pre');preFallback.textContent=source;fallback.append(summary,preFallback);card.append(fallback);
    }
    pre.replaceWith(card);
-  }else if(/language-mermaid\\b/.test(cls)){
+  }else if(/language-mermaid\b/.test(cls)){
    const card=document.createElement('section');card.className='visual-card';
    const head=document.createElement('div');head.className='visual-card-head';
    const mark=document.createElement('span');mark.className='visual-mark';mark.textContent='◇';
