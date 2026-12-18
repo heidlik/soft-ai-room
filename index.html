@@ -229,6 +229,32 @@ body.dark .copy-btn.copied{background:#203b30;border-color:#3e7959;color:#9be0b2
 .attach-file-btn:hover{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--panel))}
 .file-status{font-size:10px;color:var(--accent);max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .file-status:empty{display:none}
+
+/* Spacious sidebar hierarchy */
+.app{grid-template-columns:326px minmax(0,1fr)}
+.sidebar{padding:21px 17px 13px}
+.sidebar-scroll{gap:0}
+.sidebar-scroll>.side-section:first-child{padding-bottom:30px}
+.sidebar-scroll>.rooms-section{padding-top:2px;flex:1 0 auto}
+.sidebar-scroll>.tools-section{margin-top:32px;padding-top:5px}
+.side-label{font-size:11px;letter-spacing:1.25px;padding:8px 11px 12px}
+.new-chat{min-height:48px;padding:12px 15px;font-size:15px}
+.project-tools button{padding:11px 12px;font-size:14px;min-height:42px}
+.room-search{font-size:14px;padding:12px 13px;border-radius:11px;margin-bottom:11px}
+.room{font-size:14px;padding:12px 12px;line-height:1.4}
+.room-empty{font-size:13px;padding:13px}
+.side-link{font-size:14px;padding:12px 13px;min-height:43px}
+.backup-tools{font-size:13px}
+.backup-tools .data-tools button{font-size:13px;padding:11px 12px}
+.profile{padding:11px;gap:12px}
+.profile-name{font-size:14px}
+.profile-note{font-size:12px}
+.avatar{width:36px;height:36px}
+.room-row.search-result{padding-bottom:4px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:4px}
+.room-row.search-result .room{grid-column:1;grid-row:1}
+.room-row.search-result .room-actions{grid-column:2;grid-row:1}
+.room-search-preview{grid-column:1/-1;padding:0 12px 7px 30px;color:var(--muted);font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+@media(max-width:760px){.app{grid-template-columns:none}.sidebar{width:min(88vw,350px);padding:20px 17px 13px}.sidebar-scroll>.side-section:first-child{padding-bottom:24px}.sidebar-scroll>.tools-section{margin-top:25px}.room{font-size:14px}.room-search{font-size:14px}.profile-name{font-size:14px}}
 </style>
 </head>
 <body>
@@ -403,19 +429,49 @@ $('#signOutBtn').onclick=async()=>{await cloudSaveState().catch(()=>{});await su
 async function bootAuth(){try{const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;if(data.session?.user)await afterSignIn(data.session.user);else showAuthGate()}catch(e){showAuthGate('Не удалось подключиться к авторизации: '+e.message)}}
 function setTheme(){document.body.classList.toggle('dark',state.theme==='dark');$('#themeBtn').textContent=state.theme==='dark'?'☀':'☾';$('#themeLabel').textContent=state.theme==='dark'?'Тёмная тема':'Светлая тема';document.querySelector('meta[name="theme-color"]').content=state.theme==='dark'?'#10111b':'#f8f7fb'}
 $('#themeBtn').onclick=()=>{state.theme=state.theme==='dark'?'light':'dark';save();setTheme()};setTheme();
+function searchableText(value){
+ if(value==null)return '';
+ if(typeof value==='string'||typeof value==='number')return String(value);
+ if(Array.isArray(value))return value.map(searchableText).join(' ');
+ if(typeof value==='object')return ['content','text','message','title','name','parts','output'].map(key=>searchableText(value[key])).join(' ');
+ return '';
+}
+function normalizeSearch(value){
+ return searchableText(value).toLocaleLowerCase('ru').normalize('NFKC').replace(/[ё]/g,'е').replace(/[\\s\\p{P}\\p{S}]+/gu,' ').trim();
+}
 function renderRooms(){
  const list=$('#roomList');list.innerHTML='';
- const query=($('#roomSearch')?.value||'').trim().toLocaleLowerCase('ru');
- const visible=state.rooms.filter(r=>{const roomText=[r.title||'Новая комната',...['solo','compare','team'].flatMap(mode=>(r.threads?.[mode]||[]).map(m=>m.content||''))].join(' ').toLocaleLowerCase('ru');return (!state.activeProjectId||r.projectId===state.activeProjectId)&&roomText.includes(query)}).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
- if(!visible.length){const empty=document.createElement('div');empty.className='room-empty';empty.textContent=query?'Ничего не найдено':'Комнат пока нет';list.append(empty);return}
- visible.forEach(r=>{
-  const row=document.createElement('div');row.className='room-row';
-  const b=document.createElement('button');b.className='room'+(r.id===state.activeId?' active':'');b.textContent=(r.pinned?'📌 ':'✦ ')+r.title;b.title=r.title;b.onclick=()=>{state.activeId=r.id;state.mode=r.activeMode||r.mode||'solo';save();render()};
+ const rawQuery=($('#roomSearch')?.value||'').trim();
+ const query=normalizeSearch(rawQuery);
+ const matches=[];
+ state.rooms.forEach(room=>{
+  const allMessages=['solo','compare','team'].flatMap(mode=>(room.threads?.[mode]||[]));
+  const title=normalizeSearch(room.title||'Новая комната');
+  const searchable=normalizeSearch([room.title,...allMessages.map(m=>searchableText(m))].join(' '));
+  const projectMatches=!state.activeProjectId||room.projectId===state.activeProjectId;
+  // A non-empty search intentionally searches every project, not only the currently selected one.
+  if((projectMatches||!!query)&&(!query||searchable.includes(query))){
+   let preview='';
+   if(query){
+    const original=allMessages.map(m=>searchableText(m)).find(text=>normalizeSearch(text).includes(query));
+    if(original){const terms=query.split(' ').filter(Boolean);const normalized=normalizeSearch(original);const at=normalized.indexOf(terms[0]||query);preview=original.slice(Math.max(0,at-45),Math.min(original.length,at+125)).replace(/\\s+/g,' ').trim();if(at>45)preview='…'+preview;if(at+125<original.length)preview+='…'}
+    else if(title.includes(query))preview='Совпадение в названии комнаты';
+   }
+   matches.push({room,preview});
+  }
+ });
+ matches.sort((a,b)=>Number(!!b.room.pinned)-Number(!!a.room.pinned));
+ if(!matches.length){const empty=document.createElement('div');empty.className='room-empty';empty.textContent=query?'Совпадений не найдено':'Комнат пока нет';list.append(empty);return}
+ matches.forEach(({room:r,preview})=>{
+  const row=document.createElement('div');row.className='room-row'+(query?' search-result':'');
+  const b=document.createElement('button');b.className='room'+(r.id===state.activeId?' active':'');b.type='button';b.textContent=(r.pinned?'📌 ':'✦ ')+(r.title||'Новая комната');b.title=r.title||'Новая комната';b.onclick=()=>{state.activeId=r.id;state.mode=r.activeMode||r.mode||'solo';save();render()};
   const actions=document.createElement('div');actions.className='room-actions';
   const pin=document.createElement('button');pin.className='room-action'+(r.pinned?' pinned':'');pin.type='button';pin.textContent='📌';pin.title=r.pinned?'Открепить чат':'Закрепить чат';pin.setAttribute('aria-label',pin.title);pin.onclick=e=>{e.stopPropagation();r.pinned=!r.pinned;save();renderRooms()};
   const rename=document.createElement('button');rename.className='room-action';rename.type='button';rename.textContent='✎';rename.title='Переименовать комнату';rename.setAttribute('aria-label','Переименовать комнату');rename.onclick=e=>{e.stopPropagation();const next=prompt('Новое название комнаты:',r.title);if(next===null)return;const title=next.trim().slice(0,60);if(!title){alert('Название не должно быть пустым.');return}r.title=title;save();renderRooms();if(r.id===state.activeId)$('#roomTitle').textContent=title};
   const del=document.createElement('button');del.className='room-action delete';del.type='button';del.textContent='×';del.title='Удалить комнату';del.setAttribute('aria-label','Удалить комнату');del.onclick=e=>{e.stopPropagation();if(!confirm('Удалить комнату «'+r.title+'» и её историю?'))return;state.rooms=state.rooms.filter(x=>x.id!==r.id);if(!state.rooms.length){const fresh=makeRoom();state.rooms=[fresh];state.activeId=fresh.id}else if(state.activeId===r.id){state.activeId=state.rooms[0].id}save();render()};
-  actions.append(pin,rename,del);row.append(b,actions);list.append(row);
+  actions.append(pin,rename,del);row.append(b,actions);
+  if(preview){const snippet=document.createElement('div');snippet.className='room-search-preview';snippet.textContent=preview;row.append(snippet)}
+  list.append(row);
  });
 }
 const scrollBox=$('#workspace');
@@ -655,7 +711,7 @@ $('#menuBtn').onclick=()=>{
 $('#sidebarBackdrop').onclick=()=>$('#sidebar').classList.remove('open');
 if(localStorage.getItem('soft-ai-room-sidebar-collapsed')==='1'&&!window.matchMedia('(max-width:760px)').matches)document.querySelector('.app').classList.add('sidebar-collapsed');
 function selectVisualTool(tool){selectedVisualTool=tool;const card=$('#visualAttachment');card.hidden=!tool;if(tool){const chart=tool==='chart';$('#visualAttachmentIcon').textContent=chart?'▥':'◇';$('#visualAttachmentTitle').textContent=chart?'Создание графика':'Создание диаграммы';$('#visualAttachmentNote').textContent=chart?'Построю график по данным из сообщения':'Построю аккуратную блок-схему';$('#prompt').focus()}if(window.matchMedia('(max-width:760px)').matches)$('#sidebar').classList.remove('open')}
-$('#removeVisualAttachment').onclick=()=>selectVisualTool(null);$('#roomSearch').addEventListener('input',renderRooms);
+$('#removeVisualAttachment').onclick=()=>selectVisualTool(null);const roomSearch=$('#roomSearch');roomSearch.addEventListener('input',renderRooms);roomSearch.addEventListener('search',renderRooms);roomSearch.addEventListener('keydown',e=>{if(e.key==='Escape'){roomSearch.value='';renderRooms()}});
 
 $('#plansBtn').onclick=()=>alert('Тарифы и оплата пока проектируются. Подключение собственных API будет доступно только после появления аккаунтов, защищённого хранилища ключей и серверных лимитов.');
 $('#exportBtn').onclick=()=>{try{const backup={format:'soft-ai-room-backup',version:1,exportedAt:new Date().toISOString(),state};const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='soft-ai-room-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url)}catch(e){alert('Не удалось создать резервную копию: '+e.message)}};
