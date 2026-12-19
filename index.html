@@ -365,7 +365,8 @@ async function cloudSaveState(){
   theme:state.theme==='dark'?'dark':'light',
   selected_models:Array.isArray(state.selectedModels)?state.selectedModels:[],
   team_roles:state.teamRoles&&typeof state.teamRoles==='object'?state.teamRoles:{},
-  team_instructions:String(state.teamInstructions||'').slice(0,2000),\n  prompt_templates:Array.isArray(state.promptTemplates)?state.promptTemplates.slice(0,40).map(t=>({id:String(t.id||crypto.randomUUID()),title:String(t.title||'').slice(0,60),content:String(t.content||'').slice(0,6000)})):[],
+  team_instructions:String(state.teamInstructions||'').slice(0,2000),
+  prompt_templates:Array.isArray(state.promptTemplates)?state.promptTemplates.slice(0,40).map(t=>({id:String(t.id||crypto.randomUUID()),title:String(t.title||'').slice(0,60),content:String(t.content||'').slice(0,6000)})):[],
   last_active_room_id:isUuid(state.activeId)?state.activeId:null,
   updated_at:new Date().toISOString()
  },{onConflict:'user_id'});
@@ -392,7 +393,8 @@ async function loadCloudState(){
   state.theme=preferences.theme==='dark'?'dark':'light';
   state.selectedModels=Array.isArray(preferences.selected_models)?preferences.selected_models:[];
   state.teamRoles=preferences.team_roles&&typeof preferences.team_roles==='object'?preferences.team_roles:{};
-  state.teamInstructions=String(preferences.team_instructions||'').slice(0,2000);\n  state.promptTemplates=Array.isArray(preferences.prompt_templates)?preferences.prompt_templates.filter(t=>t&&typeof t==='object').slice(0,40).map(t=>({id:String(t.id||crypto.randomUUID()),title:String(t.title||'').slice(0,60),content:String(t.content||'').slice(0,6000)})):[];
+  state.teamInstructions=String(preferences.team_instructions||'').slice(0,2000);
+  state.promptTemplates=Array.isArray(preferences.prompt_templates)?preferences.prompt_templates.filter(t=>t&&typeof t==='object').slice(0,40).map(t=>({id:String(t.id||crypto.randomUUID()),title:String(t.title||'').slice(0,60),content:String(t.content||'').slice(0,6000)})):[];
  }
  const {data:projectRows,error:projectError}=await supabaseClient.from('projects').select('*').order('updated_at',{ascending:false});if(projectError)throw projectError;state.projects=(projectRows||[]).map(p=>({id:p.id,name:p.name,description:p.description||'',instructions:p.instructions||'',leadModel:p.lead_model||'',selectedModels:p.selected_models||[]}));const {data:conversations,error:convError}=await supabaseClient.from('conversations').select('*').order('updated_at',{ascending:false});
  if(convError)throw convError;
