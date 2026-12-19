@@ -330,7 +330,7 @@ body.dark .copy-btn.copied{background:#203b30;border-color:#3e7959;color:#9be0b2
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script><script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script><script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script><script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STORAGE='soft-ai-room-v2';
-let selectedVisualTool=null,activeRequestController=null;
+let selectedVisualTool=null,activeRequestController=null,activeRequestContext=null;
 const supabaseClient=window.supabase.createClient('https://ogvospnasjbmerbvflji.supabase.co','sb_publishable_AnmAOOsqAKEeYtlWolLNWQ_MoI0cjrN');
 let currentUser=null,cloudReady=false,cloudSaveTimer=null;
 let state={rooms:[],projects:[],activeProjectId:null,activeId:null,mode:'solo',theme:'light',selectedModels:[],teamRoles:{},teamInstructions:'',teamLead:null,promptTemplates:[]},catalog=[];
@@ -355,9 +355,36 @@ state.rooms.forEach(room=>{if(!isUuid(room.id))room.id=crypto.randomUUID();ensur
 if(!state.rooms.length){const room=makeRoom();state.rooms=[room];state.activeId=room.id}if(!state.rooms.some(r=>r.id===state.activeId))state.activeId=state.rooms[0].id;
 const active=()=>state.rooms.find(r=>r.id===state.activeId);
 const activeMessages=()=>active().threads[state.mode];
+function isPendingMessage(message){return !!message&&message.role==='assistant'&&/выполняю запрос|работает AI Team/i.test(message.name||'')}
+function buildRequestHistory(thread){
+ const history=thread.filter(message=>message&&['user','assistant'].includes(message.role)&&typeof message.content==='string'&&!message.error&&!isPendingMessage(message)).map(message=>({role:message.role,content:message.content.slice(0,6000)}));
+ while(history.length&&history[0].role!=='user')history.shift();
+ if(history.length>20)history.splice(0,history.length-20);
+ while(history.length&&history[0].role!=='user')history.shift();
+ while(history.length&&history[history.length-1].role!=='user')history.pop();
+ if(!history.length)throw new Error('Не удалось подготовить историю. Отправь сообщение ещё раз.');
+ return history;
+}
+function normalizeInterruptedMessages(threads){
+ for(const mode of ['solo','compare','team']){
+  const thread=threads?.[mode];if(!Array.isArray(thread))continue;
+  for(let i=0;i<thread.length;i++){
+   const message=thread[i];if(!isPendingMessage(message))continue;
+   let hasResponse=false;
+   for(let j=i+1;j<thread.length;j++){
+    if(thread[j].role==='user')break;
+    if(thread[j].role==='assistant'&&!isPendingMessage(thread[j])){hasResponse=true;break}
+   }
+   if(hasResponse){thread.splice(i,1);i--;}
+   else{message.name='SOFT AI ROOM · запрос прерван';message.content='Запрос не завершился. Отправь сообщение ещё раз, чтобы продолжить.';message.error=true;}
+  }
+ }
+}
 function save(){localStorage.setItem(STORAGE,JSON.stringify(state));scheduleCloudSave()}
 function scheduleCloudSave(){if(!cloudReady||!currentUser)return;clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(()=>cloudSaveState().catch(e=>console.warn('Cloud save:',e)),700)}
-async function cloudSaveState(){
+let cloudSaveQueue=Promise.resolve();
+function cloudSaveState(){cloudSaveQueue=cloudSaveQueue.catch(()=>{}).then(performCloudSaveState);return cloudSaveQueue}
+async function performCloudSaveState(){
  if(!cloudReady||!currentUser)return;
  const owner=currentUser.id;
  for(const p of state.projects){const {error}=await supabaseClient.from('projects').upsert({id:p.id,owner_id:owner,name:p.name,description:p.description||'',instructions:p.instructions||'',lead_model:p.leadModel||null,selected_models:p.selectedModels||[],updated_at:new Date().toISOString()},{onConflict:'id'});if(error)throw error;}const {error:preferencesError}=await supabaseClient.from('user_preferences').upsert({
@@ -380,7 +407,11 @@ async function cloudSaveState(){
    if(!isUuid(m.id))m.id=crypto.randomUUID();
    return {id:m.id,conversation_id:room.id,owner_id:owner,role:m.role==='user'?'user':'assistant',content:String(m.content||''),model:null,sources:Array.isArray(m.sources)?m.sources:[],metadata:{name:String(m.name||''),error:!!m.error,mode}};
   });
+  const {data:existingMessageRows,error:existingMessageError}=await supabaseClient.from('messages').select('id').eq('conversation_id',room.id);if(existingMessageError)throw existingMessageError;
+  const retainedIds=new Set(rows.map(row=>row.id));
+  const obsoleteIds=(existingMessageRows||[]).filter(row=>!retainedIds.has(row.id)).map(row=>row.id);
   if(rows.length){const {error}=await supabaseClient.from('messages').upsert(rows,{onConflict:'id'});if(error)throw error}
+  if(obsoleteIds.length){const {error}=await supabaseClient.from('messages').delete().eq('conversation_id',room.id).in('id',obsoleteIds);if(error)throw error}
  }
  let cleanup=supabaseClient.from('conversations').delete().eq('owner_id',owner);
  if(roomIds.length)cleanup=cleanup.not('id','in','('+roomIds.join(',')+')');
@@ -416,7 +447,7 @@ async function loadCloudState(){
  if(savedActiveId&&state.rooms.some(r=>r.id===savedActiveId))state.activeId=savedActiveId;
  else if(cloudRooms.length)state.activeId=cloudRooms[0].id;
  else if(!state.rooms.some(r=>r.id===state.activeId))state.activeId=state.rooms[0].id;
- state.rooms.forEach(ensureRoomThreads);
+ state.rooms.forEach(room=>{ensureRoomThreads(room);normalizeInterruptedMessages(room.threads)});
  cloudReady=true;setTheme();save();render();
 }
 function showAuthGate(message){cloudReady=false;$('#authGate').style.display='grid';if(message)$('#authStatus').textContent=message}
@@ -617,7 +648,7 @@ function editUserMessage(messageIndex){
  send();
 }
 let visualDiagramId=0;
-function renderMessages(){const box=$('#messages');box.classList.toggle('compare-mode',state.mode==='compare');box.classList.toggle('team-mode',state.mode==='team');box.innerHTML='';const currentMessages=activeMessages();if(state.mode==='compare'){const answers=currentMessages.filter(m=>m.role==='assistant'&&!m.error);if(answers.length){const tools=document.createElement('div');tools.className='compare-tools';const copyAll=document.createElement('button');copyAll.className='copy-btn';copyAll.textContent='Скопировать сравнение';copyAll.onclick=async()=>{const question=[...currentMessages].reverse().find(m=>m.role==='user')?.content||'';const packet='SOFT AI ROOM — СРАВНЕНИЕ\\n\\nЗАПРОС:\\n'+question+'\\n\\n'+answers.map(m=>'МОДЕЛЬ: '+(m.name||'AI')+'\\n\\n'+(m.content||'')).join('\\n\\n--------------------\\n\\n');try{await navigator.clipboard.writeText(packet);copyAll.textContent='Скопировано ✓';copyAll.classList.add('copied');setTimeout(()=>{copyAll.textContent='Скопировать сравнение';copyAll.classList.remove('copied')},1600)}catch{copyAll.textContent='Не удалось скопировать'}};tools.append(copyAll);box.append(tools)}}currentMessages.forEach((m,messageIndex)=>{const el=document.createElement('div');const teamName=String(m.name||'');const teamClass=state.mode==='team'&&m.role==='assistant'?((teamName.startsWith('Итог команды')||teamName.startsWith('Этап 3'))?' team-final':(teamName.startsWith('Этап 1')||teamName.startsWith('Участник ·'))?' team-member':teamName.startsWith('План ·')?' team-plan':''):'';el.className='message'+(m.role==='user'?' user':'')+(m.error?' error':'')+(m.role==='assistant'&&/выполняю запрос|работает AI Team/i.test(m.name||'')?' is-loading':'')+teamClass;const who=document.createElement('div');who.className='who';who.textContent=m.role==='user'?'ВЫ':(m.name||'AI');el.append(who);const txt=document.createElement('div');txt.className='message-body';if(m.role==='assistant'&&window.marked&&window.DOMPurify){txt.innerHTML=DOMPurify.sanitize(marked.parse(m.content||''));txt.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'});txt.querySelectorAll('table').forEach(t=>{const wrap=document.createElement('div');wrap.className='table-wrap';t.parentNode.insertBefore(wrap,t);wrap.append(t)});renderVisualBlocks(txt);txt.querySelectorAll('pre').forEach(pre=>{const code=pre.querySelector('code');if(!code)return;const copyCode=document.createElement('button');copyCode.type='button';copyCode.className='code-copy-btn';copyCode.textContent='Копировать код';copyCode.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent||'');copyCode.textContent='Скопировано ✓';setTimeout(()=>copyCode.textContent='Копировать код',1400)}catch{copyCode.textContent='Ошибка копирования'}};pre.append(copyCode)})}else{txt.textContent=m.content}el.append(txt);if(m.sources?.length){const src=document.createElement('div');src.className='message-sources';const heading=document.createElement('strong');heading.textContent='Источники';src.append(heading);m.sources.forEach((s,i)=>{if(!s.url||!/^https?:\/\//i.test(s.url))return;const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=(i+1)+'. '+(s.title||s.url);src.append(a)});el.append(src)}if(m.role==='user'){const tools=document.createElement('div');tools.className='message-tools';const edit=document.createElement('button');edit.className='message-icon-btn';edit.textContent='✎';edit.title='Изменить сообщение';edit.setAttribute('aria-label','Изменить сообщение');const waiting=currentMessages.slice(messageIndex+1).some(next=>/выполняю запрос|работает AI Team/i.test(next.name||''));edit.disabled=waiting;edit.title=waiting?'Дождись завершения ответа':'Изменить сообщение и получить новый ответ';edit.onclick=()=>editUserMessage(messageIndex);tools.append(edit);el.append(tools)}if(m.role==='assistant'&&!m.error){const tools=document.createElement('div');tools.className='message-tools';const iconButton=(symbol,title,handler)=>{const b=document.createElement('button');b.type='button';b.className='message-icon-btn';b.textContent=symbol;b.title=title;b.setAttribute('aria-label',title);b.onclick=handler;return b};const copy=iconButton('⧉','Копировать ответ',async()=>{try{await navigator.clipboard.writeText(m.content);copy.textContent='✓';copy.classList.add('copied');setTimeout(()=>{copy.textContent='⧉';copy.classList.remove('copied')},1500)}catch{copy.title='Не удалось скопировать'}});tools.append(copy);
+function renderMessages(){const box=$('#messages');box.classList.toggle('compare-mode',state.mode==='compare');box.classList.toggle('team-mode',state.mode==='team');box.innerHTML='';const currentMessages=activeMessages();if(state.mode==='compare'){const answers=currentMessages.filter(m=>m.role==='assistant'&&!m.error);if(answers.length){const tools=document.createElement('div');tools.className='compare-tools';const copyAll=document.createElement('button');copyAll.className='copy-btn';copyAll.textContent='Скопировать сравнение';copyAll.onclick=async()=>{const question=[...currentMessages].reverse().find(m=>m.role==='user')?.content||'';const packet='SOFT AI ROOM — СРАВНЕНИЕ\\n\\nЗАПРОС:\\n'+question+'\\n\\n'+answers.map(m=>'МОДЕЛЬ: '+(m.name||'AI')+'\\n\\n'+(m.content||'')).join('\\n\\n--------------------\\n\\n');try{await navigator.clipboard.writeText(packet);copyAll.textContent='Скопировано ✓';copyAll.classList.add('copied');setTimeout(()=>{copyAll.textContent='Скопировать сравнение';copyAll.classList.remove('copied')},1600)}catch{copyAll.textContent='Не удалось скопировать'}};tools.append(copyAll);box.append(tools)}}currentMessages.forEach((m,messageIndex)=>{const el=document.createElement('div');const teamName=String(m.name||'');const teamClass=state.mode==='team'&&m.role==='assistant'?((teamName.startsWith('Итог команды')||teamName.startsWith('Этап 3'))?' team-final':(teamName.startsWith('Этап 1')||teamName.startsWith('Участник ·'))?' team-member':teamName.startsWith('План ·')?' team-plan':''):'';el.className='message'+(m.role==='user'?' user':'')+(m.error?' error':'')+(isPendingMessage(m)?' is-loading':'')+teamClass;const who=document.createElement('div');who.className='who';who.textContent=m.role==='user'?'ВЫ':(m.name||'AI');el.append(who);const txt=document.createElement('div');txt.className='message-body';if(m.role==='assistant'&&window.marked&&window.DOMPurify){txt.innerHTML=DOMPurify.sanitize(marked.parse(m.content||''));txt.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'});txt.querySelectorAll('table').forEach(t=>{const wrap=document.createElement('div');wrap.className='table-wrap';t.parentNode.insertBefore(wrap,t);wrap.append(t)});renderVisualBlocks(txt);txt.querySelectorAll('pre').forEach(pre=>{const code=pre.querySelector('code');if(!code)return;const copyCode=document.createElement('button');copyCode.type='button';copyCode.className='code-copy-btn';copyCode.textContent='Копировать код';copyCode.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent||'');copyCode.textContent='Скопировано ✓';setTimeout(()=>copyCode.textContent='Копировать код',1400)}catch{copyCode.textContent='Ошибка копирования'}};pre.append(copyCode)})}else{txt.textContent=m.content}el.append(txt);if(m.sources?.length){const src=document.createElement('div');src.className='message-sources';const heading=document.createElement('strong');heading.textContent='Источники';src.append(heading);m.sources.forEach((s,i)=>{if(!s.url||!/^https?:\/\//i.test(s.url))return;const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=(i+1)+'. '+(s.title||s.url);src.append(a)});el.append(src)}if(m.role==='user'){const tools=document.createElement('div');tools.className='message-tools';const edit=document.createElement('button');edit.className='message-icon-btn';edit.textContent='✎';edit.title='Изменить сообщение';edit.setAttribute('aria-label','Изменить сообщение');const waiting=currentMessages.slice(messageIndex+1).some(isPendingMessage);edit.disabled=waiting;edit.title=waiting?'Дождись завершения ответа':'Изменить сообщение и получить новый ответ';edit.onclick=()=>editUserMessage(messageIndex);tools.append(edit);el.append(tools)}if(m.role==='assistant'&&!m.error){const tools=document.createElement('div');tools.className='message-tools';const iconButton=(symbol,title,handler)=>{const b=document.createElement('button');b.type='button';b.className='message-icon-btn';b.textContent=symbol;b.title=title;b.setAttribute('aria-label',title);b.onclick=handler;return b};const copy=iconButton('⧉','Копировать ответ',async()=>{try{await navigator.clipboard.writeText(m.content);copy.textContent='✓';copy.classList.add('copied');setTimeout(()=>{copy.textContent='⧉';copy.classList.remove('copied')},1500)}catch{copy.title='Не удалось скопировать'}});tools.append(copy);
 if(state.mode==='solo'&&messageIndex===currentMessages.length-1&&m.modelId){tools.append(iconButton('↻','Повторить ответ этой моделью',b=>regenerateWithModel(messageIndex,m.modelId,b)));tools.append(iconButton('↧','Продолжить ответ',()=>continueResponse(messageIndex)));const project=projectForRoom(active());const alternatives=catalog.filter(model=>model.id!==m.modelId);if(alternatives.length){const picker=document.createElement('select');picker.className='alternate-model-select';picker.setAttribute('aria-label','Выбрать другую модель');alternatives.forEach(model=>{const option=document.createElement('option');option.value=model.id;option.textContent=model.name+' · '+model.provider;picker.append(option)});tools.append(picker,iconButton('⇄','Ответить другой моделью',b=>regenerateWithModel(messageIndex,picker.value,b)),iconButton('↗','Передать ответ другой модели',b=>handoffWithModel(messageIndex,picker.value,b)))}}
 el.append(tools)}box.append(el)})}
 function render(){const r=active();state.mode=r.activeMode||r.mode||'solo';renderProjects();renderRooms();$('#roomProjectSelect').value=r.projectId||'';$('#roomTitle').textContent=r.title;$('#welcome').style.display=activeMessages().length?'none':'block';$('#prompt').value='';$$('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===state.mode));renderMessages();updateHint();requestAnimationFrame(updateScrollButtons)}
@@ -790,10 +821,10 @@ $('#exportBtn').onclick=()=>{try{const backup={format:'soft-ai-room-backup',vers
 $('#importBtn').onclick=()=>$('#importFile').click();
 $('#importFile').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>5*1024*1024){alert('Файл слишком большой. Максимум — 5 МБ.');return}try{const data=JSON.parse(await file.text());const incoming=data?.format==='soft-ai-room-backup'?data.state:data;if(!incoming||!Array.isArray(incoming.rooms)||incoming.rooms.length>500)throw Error('Файл не похож на резервную копию SOFT AI ROOM.');const clean=incoming.rooms.filter(r=>r&&typeof r.id==='string'&&(Array.isArray(r.messages)||(r.threads&&typeof r.threads==='object'))).map(r=>({id:crypto.randomUUID(),title:String(r.title||'Импортированная комната').slice(0,100),mode:['solo','compare','team'].includes(r.mode)?r.mode:'solo',activeMode:['solo','compare','team'].includes(r.activeMode)?r.activeMode:undefined,pinned:!!r.pinned,threads:r.threads&&typeof r.threads==='object'?{solo:Array.isArray(r.threads.solo)?r.threads.solo:[],compare:Array.isArray(r.threads.compare)?r.threads.compare:[],team:Array.isArray(r.threads.team)?r.threads.team:[]}:null,messages:Array.isArray(r.messages)?r.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').slice(-500).map(m=>({role:m.role,name:String(m.name||'').slice(0,120),content:m.content.slice(0,20000),error:!!m.error,sources:Array.isArray(m.sources)?m.sources.filter(s=>s&&typeof s.url==='string'&&/^https?:\/\//i.test(s.url)).slice(0,5).map(s=>({title:String(s.title||s.url).slice(0,250),url:s.url.slice(0,2000)})):[]})):[]}));if(!clean.length)throw Error('В резервной копии нет комнат.');const known=new Set(state.rooms.map(r=>r.id));const fresh=clean.map(r=>known.has(r.id)?{...r,id:crypto.randomUUID(),title:r.title+' · импорт'}:r);const merged=[...fresh,...state.rooms].slice(0,500);const next={...state,rooms:merged,activeId:fresh[0].id};const previous=localStorage.getItem(STORAGE);try{localStorage.setItem(STORAGE,JSON.stringify(next))}catch(err){if(previous===null)localStorage.removeItem(STORAGE);else localStorage.setItem(STORAGE,previous);throw Error('Недостаточно места в памяти браузера.')}state=next;render();$('#sidebar').classList.remove('open');alert('Импортировано комнат: '+fresh.length)}catch(err){alert('Не удалось импортировать файл: '+err.message)}};
 async function stopGeneration(){
- if(!activeRequestController)return;
- const controller=activeRequestController;controller.abort();
- const messages=activeMessages(),last=messages[messages.length-1];
- if(last&&last.role==='assistant'&&/выполняю запрос|работает AI Team/i.test(last.name||'')){last.name='SOFT AI ROOM · остановлено';last.content='Генерация остановлена.';last.error=false;save();renderMessages()}
+ const context=activeRequestContext;if(!context)return;
+ context.controller.abort();
+ const {messages,placeholder}=context;
+ if(messages.includes(placeholder)){placeholder.name='SOFT AI ROOM · остановлено';placeholder.content='Генерация остановлена.';placeholder.error=false;save();if(activeMessages()===messages)renderMessages()}
  $('#stopBtn').hidden=true;
 }
 async function send(){
@@ -807,22 +838,22 @@ async function send(){
  $('#prompt').value='';selectVisualTool(null);render();
  const placeholder={role:'assistant',name:mode==='team'?'SOFT AI ROOM · работает AI Team':'SOFT AI ROOM · выполняю запрос',content:visualTool==='chart'?'Создаю график…':visualTool==='diagram'?'Создаю диаграмму…':mode==='team'?'Модели параллельно готовят независимые ответы по своим ролям. Затем руководитель сопоставит их и соберёт общий итог.':'Запрос отправлен выбранным моделям…'};
  messages.push(placeholder);renderMessages();save();
- const controller=new AbortController();activeRequestController=controller;$('#stopBtn').hidden=false;$('#sendBtn').disabled=true;
+ const controller=new AbortController();activeRequestController=controller;activeRequestContext={controller,messages,placeholder};$('#stopBtn').hidden=false;$('#sendBtn').disabled=true;
  try{
-  const history=messages.filter(m=>m.role==='user'||m.role==='assistant').slice(0,-1).map(m=>({role:m.role,content:m.content}));
+  const history=buildRequestHistory(messages);
   const {data:sd}=await supabaseClient.auth.getSession(),token=sd.session?.access_token;if(!token)throw Error('Сессия аккаунта истекла. Войди снова.');
   const project=projectForRoom(r);
   const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},signal:controller.signal,body:JSON.stringify({messages:history,mode,models:project?.selectedModels?.length?project.selectedModels:state.selectedModels,teamRoles:state.teamRoles,teamInstructions:state.teamInstructions,teamLead:r.teamLead||project?.leadModel||'',visualTool,projectContext:project?{name:project.name,description:project.description,instructions:project.instructions}:null,webSearch})});
   const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.error||'Ошибка сервера '+res.status);if(controller.signal.aborted)return;
-  rememberModelStatuses(data.replies);renderCatalog();messages.pop();
+  rememberModelStatuses(data.replies);renderCatalog();const placeholderIndex=messages.indexOf(placeholder);if(placeholderIndex>=0)messages.splice(placeholderIndex,1);
   (data.replies||[]).forEach((item,index)=>messages.push({role:'assistant',name:item.name+(item.actualModel?' · '+item.actualModel:'')+(Number.isFinite(item.latencyMs)?' · '+(item.latencyMs/1000).toFixed(1)+' с':''),content:item.content,error:!!item.error,modelId:item.modelId||null,webSearch,sources:index===0?(data.sources||[]):[]}));
   if(data.summary)messages.push({role:'assistant',name:'SOFT AI ROOM · итог команды',content:data.summary});
   if(!data.replies?.length&&!data.summary)messages.push({role:'assistant',name:'SOFT AI ROOM',content:'Сервер не вернул ответ.'});
-  save();renderMessages();
+  save();if(activeMessages()===messages)renderMessages();
  }catch(e){
-  if(e.name==='AbortError'){if(messages.includes(placeholder)){placeholder.name='SOFT AI ROOM · остановлено';placeholder.content='Генерация остановлена.';placeholder.error=false;save();renderMessages()}}
-  else{placeholder.name='SOFT AI ROOM · ошибка';placeholder.content=e.message;placeholder.error=true;save();renderMessages()}
- }finally{if(activeRequestController===controller)activeRequestController=null;$('#stopBtn').hidden=true;$('#sendBtn').disabled=false;requestAnimationFrame(updateScrollButtons)}
+  if(e.name==='AbortError'){if(messages.includes(placeholder)){placeholder.name='SOFT AI ROOM · остановлено';placeholder.content='Генерация остановлена.';placeholder.error=false;save();if(activeMessages()===messages)renderMessages()}}
+  else{placeholder.name='SOFT AI ROOM · ошибка';placeholder.content=e.message;placeholder.error=true;save();if(activeMessages()===messages)renderMessages()}
+ }finally{if(activeRequestController===controller)activeRequestController=null;if(activeRequestContext?.controller===controller)activeRequestContext=null;$('#stopBtn').hidden=true;$('#sendBtn').disabled=false;requestAnimationFrame(updateScrollButtons)}
 }
 $('#stopBtn').onclick=stopGeneration;
 function continueResponse(messageIndex){const messages=activeMessages();if(messageIndex!==messages.length-1||messages[messageIndex]?.role!=='assistant')return;$('#prompt').value='Продолжи предыдущий ответ с того места, где остановился. Не повторяй уже сказанное; сохрани стиль и структуру.';send()}
