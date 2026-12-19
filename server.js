@@ -137,9 +137,11 @@ const server=http.createServer(async(req,res)=>{
         if(now-window.start>60*60*1000){window.count=0;window.start=now}
         if(window.count>=12)return send(res,429,{error:'Лимит тестирования: максимум 12 запросов в час.'});
         window.count++;chatWindows.set(key,window);
-        if(!Array.isArray(body.messages)||!body.messages.length||body.messages.length>20) return send(res,400,{error:'Некорректная история сообщений.'});
-        const messages=body.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').map(m=>({role:m.role,content:m.content.slice(0,6000)}));
-        if(!messages.length||messages[messages.length-1].role!=='user') return send(res,400,{error:'Последнее сообщение должно быть от пользователя.'});
+        if(!Array.isArray(body.messages)||!body.messages.length||body.messages.length>200) return send(res,400,{error:'История сообщений слишком большая или повреждена. Начни новый запрос.'});
+        const messages=body.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string'&&m.content.trim()).map(m=>({role:m.role,content:m.content.slice(0,6000)})).slice(-20);
+        while(messages.length&&messages[0].role!=='user')messages.shift();
+        while(messages.length&&messages[messages.length-1].role!=='user')messages.pop();
+        if(!messages.length) return send(res,400,{error:'Не найдено последнее сообщение пользователя. Отправь запрос ещё раз.'});
         const MAX_SELECTED_MODELS=5;
         const catalog=modelCatalog(),ids=Array.isArray(body.models)?[...new Set(body.models.map(String))].slice(0,MAX_SELECTED_MODELS):[];
         const selected=ids.map(id=>catalog.find(m=>m.id===id)).filter(Boolean);
