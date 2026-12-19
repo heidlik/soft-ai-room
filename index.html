@@ -407,9 +407,9 @@ async function performCloudSaveState(){
    if(!isUuid(m.id))m.id=crypto.randomUUID();
    return {id:m.id,conversation_id:room.id,owner_id:owner,role:m.role==='user'?'user':'assistant',content:String(m.content||''),model:null,sources:Array.isArray(m.sources)?m.sources:[],metadata:{name:String(m.name||''),error:!!m.error,mode}};
   });
-  const {data:existingMessageRows,error:existingMessageError}=await supabaseClient.from('messages').select('id').eq('conversation_id',room.id);if(existingMessageError)throw existingMessageError;
+  const {data:existingMessageRows,error:existingMessageError}=await supabaseClient.from('messages').select('id,metadata').eq('conversation_id',room.id);if(existingMessageError)throw existingMessageError;
   const retainedIds=new Set(rows.map(row=>row.id));
-  const obsoleteIds=(existingMessageRows||[]).filter(row=>!retainedIds.has(row.id)).map(row=>row.id);
+  const obsoleteIds=(existingMessageRows||[]).filter(row=>!retainedIds.has(row.id)&&/выполняю запрос|работает AI Team/i.test(row.metadata?.name||'')).map(row=>row.id);
   if(rows.length){const {error}=await supabaseClient.from('messages').upsert(rows,{onConflict:'id'});if(error)throw error}
   if(obsoleteIds.length){const {error}=await supabaseClient.from('messages').delete().eq('conversation_id',room.id).in('id',obsoleteIds);if(error)throw error}
  }
